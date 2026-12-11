@@ -55,7 +55,7 @@ function cleanSearchName(name: string): string {
 
 function Sparkline({ points }: { points: { price: number; checkedAt: string }[] }) {
   if (points.length < 2) {
-    return <p className="text-xs text-slate-400">Sem histórico suficiente para o gráfico ainda.</p>
+    return <p className="text-xs text-slate-400 dark:text-slate-500">Sem histórico suficiente para o gráfico ainda.</p>
   }
   const values = points.map((p) => p.price)
   const min = Math.min(...values)
@@ -91,7 +91,7 @@ function ProductImage({ src, name }: { src?: string | null; name: string }) {
   const [failed, setFailed] = useState(false)
   if (!src || failed) {
     return (
-      <div className="flex h-44 w-full items-center justify-center rounded-xl bg-slate-100 text-xs font-medium text-slate-400">
+      <div className="flex h-44 w-full items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-400 dark:text-slate-500">
         Sem foto disponível
       </div>
     )
@@ -135,6 +135,19 @@ export default function App() {
   const [sortBy, setSortBy] = useState<'desconto' | 'menor-preco' | 'recentes'>('desconto')
 
   const [manualPrice, setManualPrice] = useState<Record<string, string>>({})
+
+  // Tema claro/escuro: salvo no navegador; na primeira visita usa a
+  // preferência do sistema operacional/navegador.
+  type Theme = 'light' | 'dark'
+  const [theme, setTheme] = useState<Theme>(() => {
+    const saved = window.localStorage.getItem('monitor-de-precos-theme')
+    if (saved === 'light' || saved === 'dark') return saved
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  })
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark')
+    window.localStorage.setItem('monitor-de-precos-theme', theme)
+  }, [theme])
 
   // Busca estilo Buscapé
   const [searchQuery, setSearchQuery] = useState('')
@@ -370,8 +383,8 @@ export default function App() {
     searchResults.length > 0 && searchResults[0].price !== null ? searchResults[0].price : null
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+      <header className="sticky top-0 z-20 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 dark:border-slate-800 dark:bg-slate-900/95 shadow-sm backdrop-blur">
         <div className="mx-auto max-w-6xl px-4 pb-3 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -379,19 +392,59 @@ export default function App() {
                 R$
               </span>
               <div>
-                <h1 className="text-xl font-extrabold leading-tight text-slate-900 sm:text-2xl">
+                <h1 className="text-xl font-extrabold leading-tight text-slate-900 dark:text-white sm:text-2xl">
                   Monitor de Preços
                 </h1>
-                <p className="text-xs text-slate-500">Compare preços antes de comprar</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Compare preços antes de comprar</p>
               </div>
             </div>
-            <button
-              onClick={handleCheckAll}
-              disabled={checking || products.length === 0}
-              className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
-            >
-              {checking ? (checkProgress ?? 'Verificando...') : 'Verificar preços agora'}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                aria-label={theme === 'dark' ? 'Mudar para tema claro' : 'Mudar para tema escuro'}
+                title={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-100 dark:bg-slate-800 dark:text-amber-300 dark:ring-slate-700 dark:hover:bg-slate-700"
+              >
+                {theme === 'dark' ? (
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    strokeWidth={1.5}
+                    stroke="currentColor"
+                    className="h-5 w-5"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"
+                    />
+                  </svg>
+                ) : (
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    strokeWidth={1.5}
+                    stroke="currentColor"
+                    className="h-5 w-5"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z"
+                    />
+                  </svg>
+                )}
+              </button>
+              <button
+                onClick={handleCheckAll}
+                disabled={checking || products.length === 0}
+                className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300 dark:disabled:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:disabled:text-slate-500"
+              >
+                {checking ? (checkProgress ?? 'Verificando...') : 'Verificar preços agora'}
+              </button>
+            </div>
           </div>
 
           <form
@@ -405,17 +458,17 @@ export default function App() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar qualquer produto... ex.: RTX 4060, TV 55 polegadas, air fryer"
-              className="h-12 w-full rounded-xl border-2 border-slate-200 bg-white px-4 text-base text-slate-900 placeholder:text-slate-400 focus:border-orange-500 focus:outline-none"
+              className="h-12 w-full rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 px-4 text-base text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-orange-500 focus:outline-none"
             />
             <button
               type="submit"
               disabled={searching}
-              className="h-12 shrink-0 rounded-xl bg-orange-600 px-5 text-base font-bold text-white shadow hover:bg-orange-700 disabled:bg-slate-300"
+              className="h-12 shrink-0 rounded-xl bg-orange-600 px-5 text-base font-bold text-white shadow hover:bg-orange-700 disabled:bg-slate-300 dark:disabled:bg-slate-700"
             >
               {searching ? 'Buscando...' : 'Buscar'}
             </button>
           </form>
-          <p className="mt-2 text-center text-xs text-slate-500">
+          <p className="mt-2 text-center text-xs text-slate-500 dark:text-slate-400">
             Busca ao mesmo tempo na <strong>Amazon</strong>, <strong>Americanas</strong> e{' '}
             <strong>Carrefour</strong> — e mostra o menor preço primeiro.
           </p>
@@ -424,40 +477,84 @@ export default function App() {
 
       <main className="mx-auto max-w-6xl px-4 py-6">
         {error && (
-          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <div className="mb-4 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-800 dark:text-red-200">
             {error}
           </div>
         )}
         {notice && (
-          <div className="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+          <div className="mb-4 rounded-xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950 px-4 py-3 text-sm text-green-800 dark:text-green-200">
             {notice}
           </div>
         )}
 
         {deals.length > 0 && (
-          <section className="mb-6 rounded-2xl border border-green-300 bg-green-50 p-4">
-            <h2 className="text-lg font-extrabold text-green-900">Ofertas agora ({deals.length})</h2>
-            <p className="text-sm text-green-800">
-              Estes produtos estão no preço-alvo ou abaixo dele:
-            </p>
-            <ul className="mt-2 space-y-1">
-              {deals.map((p) => (
-                <li key={p.id} className="text-sm text-green-900">
-                  <strong>{p.name}</strong> — {formatBRL(currentPrice(p)!)} em{' '}
-                  {STORE_LABELS[p.store] ?? p.store} (meta: {formatBRL(p.targetPrice!)}){' '}
-                  <a href={p.url} target="_blank" rel="noreferrer" className="font-semibold underline">
-                    ver na loja
-                  </a>
-                </li>
-              ))}
-            </ul>
+          <section className="mb-8">
+            <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+                Ofertas agora ({deals.length})
+              </h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Estes produtos estão no preço-alvo ou abaixo dele:
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {deals.map((p) => {
+                const cur = currentPrice(p)
+                const target = p.targetPrice!
+                const belowPct =
+                  cur !== null && target > 0 && cur < target
+                    ? Math.round(((target - cur) / target) * 100)
+                    : 0
+                return (
+                  <article
+                    key={p.id}
+                    className="rounded-2xl border-2 border-green-500 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-green-600 dark:bg-slate-900"
+                  >
+                    <ProductImage src={p.imageUrl} name={p.name} />
+                    <h3 className="mt-3 line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-slate-900 dark:text-white">
+                      {p.name}
+                    </h3>
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        {STORE_LABELS[p.store] ?? p.store}
+                      </span>
+                      <span className="rounded-full bg-green-600 px-2 py-0.5 text-xs font-extrabold text-white">
+                        OFERTA!
+                      </span>
+                      {belowPct > 0 && (
+                        <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-700 dark:bg-green-900 dark:text-green-300">
+                          {belowPct}% abaixo da meta
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-2 text-3xl font-extrabold text-green-700 dark:text-green-400">
+                      {cur !== null ? formatBRL(cur) : 'Preço não lido ainda'}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      Meta: {formatBRL(target)}
+                      {lowestPrice(p) !== null && lowestPrice(p) !== cur
+                        ? ` · Menor já visto: ${formatBRL(lowestPrice(p)!)}`
+                        : ''}
+                    </p>
+                    <a
+                      href={p.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-3 block rounded-xl bg-green-600 px-3 py-2 text-center text-sm font-bold text-white shadow hover:bg-green-700"
+                    >
+                      Ver na loja
+                    </a>
+                  </article>
+                )
+              })}
+            </div>
           </section>
         )}
 
         {searchedQuery !== null && (
           <section ref={searchRef} className="mb-8 scroll-mt-40">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-extrabold text-slate-900">
+              <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
                 {compareFor ? `Comparando preços de: ${compareFor}` : `Resultados para "${searchedQuery}"`}
               </h2>
               <button
@@ -467,7 +564,7 @@ export default function App() {
                   setSearchStores([])
                   setCompareFor(null)
                 }}
-                className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-300 hover:bg-slate-100"
+                className="rounded-full bg-white dark:bg-slate-900 px-3 py-1 text-xs font-semibold text-slate-600 dark:text-slate-400 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 Limpar busca
               </button>
@@ -479,8 +576,8 @@ export default function App() {
                   key={s.store}
                   className={`rounded-full px-3 py-1 text-xs font-semibold ${
                     s.ok
-                      ? 'bg-green-100 text-green-800'
-                      : 'bg-amber-100 text-amber-800'
+                      ? 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200'
+                      : 'bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200'
                   }`}
                 >
                   {STORE_LABELS[s.store]}: {s.ok ? `${s.count} resultado(s)` : s.error || 'não foi possível ler'}
@@ -489,11 +586,11 @@ export default function App() {
             </div>
 
             {searching ? (
-              <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
+              <p className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 text-center text-sm text-slate-500 dark:text-slate-400">
                 Buscando nas lojas...
               </p>
             ) : searchResults.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
+              <p className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 text-center text-sm text-slate-500 dark:text-slate-400">
                 Nenhum resultado com preço encontrado para essa busca. Tente outro termo.
               </p>
             ) : (
@@ -504,16 +601,16 @@ export default function App() {
                   return (
                     <article
                       key={`${r.store}-${r.url}`}
-                      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow-md"
+                      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm transition hover:shadow-md"
                     >
                       <ProductImage src={r.imageUrl} name={r.name} />
                       <div className="mt-3 flex items-start justify-between gap-2">
-                        <h3 className="line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-slate-900">
+                        <h3 className="line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-slate-900 dark:text-white">
                           {r.name}
                         </h3>
                       </div>
                       <div className="mt-1 flex flex-wrap gap-1">
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">
+                        <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-bold text-slate-700 dark:text-slate-300">
                           {STORE_LABELS[r.store] ?? r.store}
                         </span>
                         {isCheapest && (
@@ -522,19 +619,19 @@ export default function App() {
                           </span>
                         )}
                       </div>
-                      <p className="mt-2 text-3xl font-extrabold text-orange-700">
+                      <p className="mt-2 text-3xl font-extrabold text-orange-700 dark:text-orange-400">
                         {r.price !== null ? formatBRL(r.price) : 'Preço não informado'}
                       </p>
                       <div className="mt-3 flex gap-2">
                         {already ? (
-                          <span className="flex-1 rounded-xl border border-green-600 px-3 py-2 text-center text-sm font-bold text-green-700">
+                          <span className="flex-1 rounded-xl border border-green-600 dark:border-green-500 px-3 py-2 text-center text-sm font-bold text-green-700 dark:text-green-300">
                             Já monitorando ✓
                           </span>
                         ) : (
                           <button
                             onClick={() => handleMonitor(r)}
                             disabled={monitoringUrl === r.url}
-                            className="flex-1 rounded-xl bg-orange-600 px-3 py-2 text-sm font-bold text-white shadow hover:bg-orange-700 disabled:bg-slate-300"
+                            className="flex-1 rounded-xl bg-orange-600 px-3 py-2 text-sm font-bold text-white shadow hover:bg-orange-700 disabled:bg-slate-300 dark:disabled:bg-slate-700"
                           >
                             {monitoringUrl === r.url ? 'Adicionando...' : 'Monitorar'}
                           </button>
@@ -543,7 +640,7 @@ export default function App() {
                           href={r.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="rounded-xl border border-orange-600 px-3 py-2 text-sm font-bold text-orange-700 hover:bg-orange-50"
+                          className="rounded-xl border border-orange-600 px-3 py-2 text-sm font-bold text-orange-700 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950"
                         >
                           Ver na loja
                         </a>
@@ -556,28 +653,28 @@ export default function App() {
           </section>
         )}
 
-        <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <h2 className="mb-1 text-lg font-extrabold text-slate-900">Adicionar produto por link</h2>
-          <p className="mb-3 text-sm text-slate-500">
+        <section className="mb-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm sm:p-5">
+          <h2 className="mb-1 text-lg font-extrabold text-slate-900 dark:text-white">Adicionar produto por link</h2>
+          <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
             Achou um produto fora da busca? Cole o link dele aqui para monitorar.
           </p>
           <form onSubmit={handleAdd} className="grid gap-3 md:grid-cols-2">
-            <label className="block text-sm font-medium text-slate-700">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
               Nome do produto
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
                 placeholder="Ex.: SSD Kingston A400 480GB"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900 focus:border-orange-500 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
               />
             </label>
-            <label className="block text-sm font-medium text-slate-700">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
               Loja
               <select
                 value={store}
                 onChange={(e) => setStore(e.target.value as StoreId)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900 focus:border-orange-500 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
               >
                 {STORE_IDS.map((s) => (
                   <option key={s} value={s}>
@@ -586,7 +683,7 @@ export default function App() {
                 ))}
               </select>
             </label>
-            <label className="block text-sm font-medium text-slate-700 md:col-span-2">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 md:col-span-2">
               Link do produto
               <input
                 value={url}
@@ -594,25 +691,25 @@ export default function App() {
                 required
                 type="url"
                 placeholder="Cole aqui o link do produto na loja"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900 focus:border-orange-500 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
               />
             </label>
-            <label className="block text-sm font-medium text-slate-700">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
               Preço-alvo (opcional)
               <input
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
                 inputMode="decimal"
                 placeholder="Ex.: 250 — avise quando chegar a esse valor"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900 focus:border-orange-500 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
               />
             </label>
-            <label className="block text-sm font-medium text-slate-700">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
               Categoria
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as CategoryId)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900 focus:border-orange-500 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
               >
                 {CATEGORY_IDS.map((c) => (
                   <option key={c} value={c}>
@@ -621,27 +718,27 @@ export default function App() {
                 ))}
               </select>
             </label>
-            <label className="block text-sm font-medium text-slate-700 md:col-span-2">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 md:col-span-2">
               Link da foto (opcional)
               <input
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
                 type="url"
                 placeholder="Cole o link de uma imagem do produto — se vazio, o site tenta buscar a foto na loja"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-900 focus:border-orange-500 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
               />
             </label>
             <div className="flex items-end">
               <button
                 type="submit"
                 disabled={adding}
-                className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-bold text-white shadow hover:bg-orange-700 disabled:bg-slate-300"
+                className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-bold text-white shadow hover:bg-orange-700 disabled:bg-slate-300 dark:disabled:bg-slate-700"
               >
                 {adding ? 'Adicionando...' : 'Adicionar e monitorar'}
               </button>
             </div>
           </form>
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
             Dica: use o link da página do produto, não da busca. Só entram no site lojas que
             permitem a leitura automática de preço e foto. Se a leitura falhar, o site mostra o
             aviso e você pode registrar o preço manualmente.
@@ -650,14 +747,14 @@ export default function App() {
 
         <section>
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-extrabold text-slate-900">
+            <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
               Produtos monitorados ({products.length})
             </h2>
             <div className="ml-auto flex flex-wrap gap-2">
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as 'desconto' | 'menor-preco' | 'recentes')}
-                className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium"
+                className="rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm font-medium dark:text-slate-100"
               >
                 <option value="desconto">Maior desconto</option>
                 <option value="menor-preco">Menor preço</option>
@@ -672,7 +769,7 @@ export default function App() {
               className={`rounded-full px-3 py-1.5 text-xs font-bold ${
                 storeFilter === 'todas'
                   ? 'bg-orange-600 text-white'
-                  : 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-100'
+                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
               Todas as lojas
@@ -684,7 +781,7 @@ export default function App() {
                 className={`rounded-full px-3 py-1.5 text-xs font-bold ${
                   storeFilter === s
                     ? 'bg-orange-600 text-white'
-                    : 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-100'
+                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 {STORE_LABELS[s]}
@@ -693,9 +790,9 @@ export default function App() {
           </div>
 
           {loading ? (
-            <p className="text-sm text-slate-500">Carregando produtos...</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">Carregando produtos...</p>
           ) : visible.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
+            <p className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 text-center text-sm text-slate-500 dark:text-slate-400">
               Nenhum produto por aqui ainda. Busque um produto acima ou adicione por link.
             </p>
           ) : (
@@ -706,7 +803,7 @@ export default function App() {
                   className={`rounded-full px-3 py-1.5 text-xs font-bold ${
                     categoryFilter === 'todas'
                       ? 'bg-orange-600 text-white'
-                      : 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-100'
+                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
                   Todas as categorias
@@ -718,7 +815,7 @@ export default function App() {
                     className={`rounded-full px-3 py-1.5 text-xs font-bold ${
                       categoryFilter === c
                         ? 'bg-orange-600 text-white'
-                        : 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-100'
+                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                   >
                     {CATEGORY_LABELS[c]}
@@ -735,13 +832,13 @@ export default function App() {
                   return (
                     <article
                       key={p.id}
-                      className={`rounded-2xl border bg-white p-4 shadow-sm transition hover:shadow-md ${
-                        deal ? 'border-green-400 ring-1 ring-green-300' : 'border-slate-200'
+                      className={`rounded-2xl border bg-white dark:bg-slate-900 p-4 shadow-sm transition hover:shadow-md ${
+                        deal ? 'border-green-400 dark:border-green-600 dark:border-green-500 ring-1 ring-green-300 dark:ring-green-700' : 'border-slate-200 dark:border-slate-800'
                       }`}
                     >
                       <ProductImage src={p.imageUrl} name={p.name} />
                       <div className="mt-3 flex items-start justify-between gap-2">
-                        <h3 className="line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-slate-900">
+                        <h3 className="line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-slate-900 dark:text-white">
                           {p.name}
                         </h3>
                         {deal && (
@@ -751,26 +848,26 @@ export default function App() {
                         )}
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-1">
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">
+                        <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-bold text-slate-700 dark:text-slate-300">
                           {STORE_LABELS[p.store] ?? p.store}
                         </span>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                        <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-400">
                           {CATEGORY_LABELS[p.category || 'outros']}
                         </span>
                         {p.example && (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500">
+                          <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
                             Exemplo
                           </span>
                         )}
                         {p.targetPrice !== null && !deal && (
-                          <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-800">
+                          <span className="rounded-full bg-orange-100 dark:bg-orange-950 px-2 py-0.5 text-xs font-bold text-orange-800 dark:text-orange-300">
                             Meta: {formatBRL(p.targetPrice)}
                           </span>
                         )}
                       </div>
 
                       <div className="mt-2 flex items-end gap-2">
-                        <span className="text-3xl font-extrabold text-orange-700">
+                        <span className="text-3xl font-extrabold text-orange-700 dark:text-orange-400">
                           {cur !== null
                             ? formatBRL(cur)
                             : p.lastError
@@ -778,12 +875,12 @@ export default function App() {
                               : 'Buscando preço e foto…'}
                         </span>
                         {disc !== null && (
-                          <span className="mb-1 rounded bg-green-100 px-1.5 py-0.5 text-xs font-bold text-green-700">
+                          <span className="mb-1 rounded bg-green-100 dark:bg-green-900 px-1.5 py-0.5 text-xs font-bold text-green-700 dark:text-green-300">
                             -{disc}% da máxima
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         Menor preço já visto: {low !== null ? formatBRL(low) : '—'}
                         {high !== null && high !== low ? ` · Maior: ${formatBRL(high)}` : ''}
                         <br />
@@ -791,7 +888,7 @@ export default function App() {
                       </p>
 
                       {p.lastError && (
-                        <p className="mt-2 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">
+                        <p className="mt-2 rounded-lg bg-amber-50 dark:bg-amber-950 px-2 py-1 text-xs text-amber-800 dark:text-amber-200">
                           {p.lastError}
                         </p>
                       )}
@@ -799,7 +896,7 @@ export default function App() {
                       <div className="mt-3">
                         <Sparkline points={p.history} />
                         {p.history.length > 0 && (
-                          <p className="text-xs text-slate-400">
+                          <p className="text-xs text-slate-400 dark:text-slate-500">
                             {p.history.length} registro(s) de preço
                           </p>
                         )}
@@ -810,32 +907,32 @@ export default function App() {
                           href={p.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="rounded-xl border border-orange-600 px-3 py-1.5 text-xs font-bold text-orange-700 hover:bg-orange-50"
+                          className="rounded-xl border border-orange-600 px-3 py-1.5 text-xs font-bold text-orange-700 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950"
                         >
                           Ver na loja
                         </a>
                         <button
                           onClick={() => handleCompare(p)}
-                          className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                          className="rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                         >
                           Ver em outras lojas
                         </button>
                         <button
                           onClick={() => handleCheckOne(p.id)}
                           disabled={checkingId === p.id}
-                          className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:bg-slate-100"
+                          className="rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:bg-slate-100 dark:disabled:bg-slate-800 dark:bg-slate-800"
                         >
                           {checkingId === p.id ? 'Verificando...' : 'Verificar este'}
                         </button>
                         <button
                           onClick={() => handleDelete(p.id, p.name)}
-                          className="rounded-xl border border-red-200 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50"
+                          className="rounded-xl border border-red-200 dark:border-red-800 px-3 py-1.5 text-xs font-bold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 dark:bg-red-950"
                         >
                           Remover
                         </button>
                       </div>
 
-                      <div className="mt-3 flex gap-2 border-t border-slate-100 pt-3">
+                      <div className="mt-3 flex gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
                         <input
                           value={manualPrice[p.id] || ''}
                           onChange={(e) =>
@@ -843,11 +940,11 @@ export default function App() {
                           }
                           inputMode="decimal"
                           placeholder="Registrar preço manualmente (R$)"
-                          className="w-full rounded-xl border border-slate-300 px-2 py-1.5 text-xs focus:border-orange-500 focus:outline-none"
+                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-orange-500 focus:outline-none"
                         />
                         <button
                           onClick={() => handleManualPrice(p.id)}
-                          className="shrink-0 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
+                          className="shrink-0 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
                         >
                           Registrar
                         </button>
@@ -857,7 +954,7 @@ export default function App() {
                 })}
               </div>
               <div className="mt-6 text-center">
-                <p className="mb-2 text-sm text-slate-500">
+                <p className="mb-2 text-sm text-slate-500 dark:text-slate-400">
                   Mostrando {Math.min(visibleLimit, visible.length)} de {visible.length} produto(s)
                 </p>
                 {visible.length > visibleLimit && (
@@ -873,7 +970,7 @@ export default function App() {
           )}
         </section>
 
-        <footer className="mt-10 border-t border-slate-200 pt-4 text-center text-xs text-slate-500">
+        <footer className="mt-10 border-t border-slate-200 dark:border-slate-800 pt-4 text-center text-xs text-slate-500 dark:text-slate-400">
           O Monitor de Preços busca os preços nas lojas e mostra os alertas aqui no site. Se a
           leitura automática falhar, o site avisa e você pode registrar o preço manualmente.
           Preços exibidos são os informados pelas lojas no momento da verificação.

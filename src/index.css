@@ -7,3 +7,15 @@ body {
   color: #0f172a;
   font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
+
+/* Tema escuro: o Tailwind aplica as variantes dark: quando a classe
+   "dark" está no <html>; o fundo da página fora do React precisa do
+   mesmo tratamento para não ficar uma faixa clara. */
+.dark {
+  color-scheme: dark;
+}
+
+.dark body {
+  background-color: #020617;
+  color: #e2e8f0;
+}
