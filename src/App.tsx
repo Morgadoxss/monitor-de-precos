@@ -74,14 +74,14 @@ function Sparkline({ points }: { points: { price: number; checkedAt: string }[] 
       <polyline
         points={coords.join(' ')}
         fill="none"
-        stroke="#ea580c"
+        stroke="#059669"
         strokeWidth="2"
         strokeLinejoin="round"
         strokeLinecap="round"
       />
       {coords.map((c, i) => {
         const [x, y] = c.split(',')
-        return <circle key={i} cx={x} cy={y} r="2.5" fill="#ea580c" />
+        return <circle key={i} cx={x} cy={y} r="2.5" fill="#059669" />
       })}
     </svg>
   )
@@ -411,12 +411,12 @@ export default function App() {
         <div className="mx-auto max-w-6xl px-3 pb-2 pt-2 sm:px-4 sm:pb-3 sm:pt-4">
           <div className="flex items-center justify-between gap-2 sm:gap-3">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-600 text-base font-extrabold text-white sm:h-10 sm:w-10 sm:rounded-xl sm:text-lg">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-base font-extrabold text-white sm:h-10 sm:w-10 sm:rounded-xl sm:text-lg">
                 R$
               </span>
               <div className="min-w-0">
                 <h1 className="truncate text-lg font-extrabold leading-tight text-slate-900 dark:text-white sm:text-2xl">
-                  Monitor de Preços
+                  Baratômetro
                 </h1>
                 <p className="hidden text-xs text-slate-500 dark:text-slate-400 sm:block">Compare preços antes de comprar</p>
               </div>
@@ -499,18 +499,18 @@ export default function App() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar qualquer produto... ex.: RTX 4060, TV 55 polegadas, air fryer"
-              className="h-10 w-full rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 px-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-orange-500 focus:outline-none sm:h-12 sm:px-4 sm:text-base"
+              className="h-10 w-full rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 px-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none sm:h-12 sm:px-4 sm:text-base"
             />
             <button
               type="submit"
               disabled={searching}
-              className="h-10 shrink-0 rounded-xl bg-orange-600 px-4 text-sm font-bold text-white shadow hover:bg-orange-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 sm:h-12 sm:px-5 sm:text-base"
+              className="h-10 shrink-0 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white shadow hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 sm:h-12 sm:px-5 sm:text-base"
             >
               {searching ? 'Buscando...' : 'Buscar'}
             </button>
           </form>
           {checking && checkProgress && (
-            <p className="mt-2 text-center text-xs font-medium text-orange-700 dark:text-orange-400 sm:hidden">
+            <p className="mt-2 text-center text-xs font-medium text-emerald-700 dark:text-emerald-400 sm:hidden">
               {checkProgress}
             </p>
           )}
@@ -688,7 +688,7 @@ export default function App() {
                           </span>
                         )}
                       </div>
-                      <p className="mt-2 text-3xl font-extrabold text-orange-700 dark:text-orange-400">
+                      <p className="mt-2 text-3xl font-extrabold text-emerald-700 dark:text-emerald-400">
                         {r.price !== null ? formatBRL(r.price) : 'Preço não informado'}
                       </p>
                       <div className="mt-3 flex gap-2">
@@ -700,7 +700,7 @@ export default function App() {
                           <button
                             onClick={() => handleMonitor(r)}
                             disabled={monitoringUrl === r.url}
-                            className="flex-1 rounded-xl bg-orange-600 px-3 py-2 text-sm font-bold text-white shadow hover:bg-orange-700 disabled:bg-slate-300 dark:disabled:bg-slate-700"
+                            className="flex-1 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white shadow hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700"
                           >
                             {monitoringUrl === r.url ? 'Adicionando...' : 'Monitorar'}
                           </button>
@@ -709,7 +709,7 @@ export default function App() {
                           href={r.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="rounded-xl border border-orange-600 px-3 py-2 text-sm font-bold text-orange-700 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950"
+                          className="rounded-xl border border-emerald-600 px-3 py-2 text-sm font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950"
                         >
                           Ver na loja
                         </a>
@@ -735,7 +735,7 @@ export default function App() {
                 onChange={(e) => setName(e.target.value)}
                 required
                 placeholder="Ex.: SSD Kingston A400 480GB"
-                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
               />
             </label>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
@@ -743,7 +743,7 @@ export default function App() {
               <select
                 value={store}
                 onChange={(e) => setStore(e.target.value as StoreId)}
-                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
               >
                 {STORE_IDS.map((s) => (
                   <option key={s} value={s}>
@@ -760,7 +760,7 @@ export default function App() {
                 required
                 type="url"
                 placeholder="Cole aqui o link do produto na loja"
-                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
               />
             </label>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
@@ -770,7 +770,7 @@ export default function App() {
                 onChange={(e) => setTarget(e.target.value)}
                 inputMode="decimal"
                 placeholder="Ex.: 250 — avise quando chegar a esse valor"
-                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
               />
             </label>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
@@ -778,7 +778,7 @@ export default function App() {
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as CategoryId)}
-                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
               >
                 {CATEGORY_IDS.map((c) => (
                   <option key={c} value={c}>
@@ -794,14 +794,14 @@ export default function App() {
                 onChange={(e) => setImageUrl(e.target.value)}
                 type="url"
                 placeholder="Cole o link de uma imagem do produto — se vazio, o site tenta buscar a foto na loja"
-                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
               />
             </label>
             <div className="flex items-end">
               <button
                 type="submit"
                 disabled={adding}
-                className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-bold text-white shadow hover:bg-orange-700 disabled:bg-slate-300 dark:disabled:bg-slate-700"
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white shadow hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700"
               >
                 {adding ? 'Adicionando...' : 'Adicionar e monitorar'}
               </button>
@@ -841,7 +841,7 @@ export default function App() {
               data-active={storeFilter === 'todas' ? 'true' : undefined}
               className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
                 storeFilter === 'todas'
-                  ? 'bg-orange-600 text-white'
+                  ? 'bg-emerald-600 text-white'
                   : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
@@ -854,7 +854,7 @@ export default function App() {
                 data-active={storeFilter === s ? 'true' : undefined}
                 className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
                   storeFilter === s
-                    ? 'bg-orange-600 text-white'
+                    ? 'bg-emerald-600 text-white'
                     : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
@@ -880,7 +880,7 @@ export default function App() {
                   data-active={categoryFilter === 'todas' ? 'true' : undefined}
                   className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
                     categoryFilter === 'todas'
-                      ? 'bg-orange-600 text-white'
+                      ? 'bg-emerald-600 text-white'
                       : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
@@ -893,7 +893,7 @@ export default function App() {
                     data-active={categoryFilter === c ? 'true' : undefined}
                     className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
                       categoryFilter === c
-                        ? 'bg-orange-600 text-white'
+                        ? 'bg-emerald-600 text-white'
                         : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                   >
@@ -939,14 +939,14 @@ export default function App() {
                           </span>
                         )}
                         {p.targetPrice !== null && !deal && (
-                          <span className="rounded-full bg-orange-100 dark:bg-orange-950 px-2 py-0.5 text-xs font-bold text-orange-800 dark:text-orange-300">
+                          <span className="rounded-full bg-emerald-100 dark:bg-emerald-950 px-2 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
                             Meta: {formatBRL(p.targetPrice)}
                           </span>
                         )}
                       </div>
 
                       <div className="mt-2 flex items-end gap-2">
-                        <span className="text-3xl font-extrabold text-orange-700 dark:text-orange-400">
+                        <span className="text-3xl font-extrabold text-emerald-700 dark:text-emerald-400">
                           {cur !== null
                             ? formatBRL(cur)
                             : p.lastError
@@ -986,7 +986,7 @@ export default function App() {
                           href={p.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="rounded-xl border border-orange-600 px-3 py-1.5 text-xs font-bold text-orange-700 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950"
+                          className="rounded-xl border border-emerald-600 px-3 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950"
                         >
                           Ver na loja
                         </a>
@@ -1019,7 +1019,7 @@ export default function App() {
                           }
                           inputMode="decimal"
                           placeholder="Registrar preço manualmente (R$)"
-                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-orange-500 focus:outline-none"
+                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none"
                         />
                         <button
                           onClick={() => handleManualPrice(p.id)}
@@ -1039,7 +1039,7 @@ export default function App() {
                 {visible.length > visibleLimit && (
                   <button
                     onClick={() => setVisibleLimit((l) => l + PAGE_SIZE)}
-                    className="rounded-xl bg-orange-600 px-6 py-3 text-sm font-bold text-white shadow hover:bg-orange-700"
+                    className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow hover:bg-emerald-700"
                   >
                     Carregar mais ({visible.length - visibleLimit} restantes)
                   </button>
@@ -1050,7 +1050,7 @@ export default function App() {
         </section>
 
         <footer className="mt-10 border-t border-slate-200 dark:border-slate-800 pt-4 text-center text-xs text-slate-500 dark:text-slate-400">
-          O Monitor de Preços busca os preços nas lojas e mostra os alertas aqui no site. Se a
+          O Baratômetro busca os preços nas lojas e mostra os alertas aqui no site. Se a
           leitura automática falhar, o site avisa e você pode registrar o preço manualmente.
           Preços exibidos são os informados pelas lojas no momento da verificação.
         </footer>
