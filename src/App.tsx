@@ -402,8 +402,13 @@ export default function App() {
     }
   }
 
-  const cheapestPrice =
-    searchResults.length > 0 && searchResults[0].price !== null ? searchResults[0].price : null
+  // O selo "Menor preço" é o menor preço entre TODOS os resultados — a
+  // lista agora ordena primeiro pelo modelo exato, então o primeiro
+  // resultado nem sempre é o mais barato.
+  const priced = searchResults
+    .map((r) => r.price)
+    .filter((p): p is number => p !== null)
+  const cheapestPrice = priced.length > 0 ? Math.min(...priced) : null
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">

@@ -605,32 +605,167 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, products: store.products.length })
 })
 
+// ---------- busca também no catálogo do site ----------
+
+// Normaliza para comparar nomes sem acento/maiúscula (ex.: "65C6K" casa
+// com "65c6k", "TCL" casa com "tcl").
+function normalizeSearchText(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[""]/g, '"')
+}
+
+function queryTokens(q: string): string[] {
+  return normalizeSearchText(q)
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length > 0)
+}
+
+function normalizeUrlKey(url: string): string {
+  return url.split('?')[0].split('#')[0].replace(/\/+$/, '').toLowerCase()
+}
+
+// Produtos do catálogo do site que casam com a busca: todos os termos
+// precisam aparecer no nome (ex.: "TCL C6K" casa com "Smart TV 4K TCL
+// 55C6K..."). O preço é o último verificado no histórico — nunca inventado.
+function catalogMatches(q: string): SearchResult[] {
+  const tokens = queryTokens(q)
+  if (tokens.length === 0) return []
+  const out: SearchResult[] = []
+  for (const p of store.products) {
+    const name = normalizeSearchText(p.name)
+    if (!tokens.every((t) => name.includes(t))) continue
+    const price = p.history.length > 0 ? p.history[p.history.length - 1].price : null
+    out.push({ name: p.name, store: p.store, price, imageUrl: p.imageUrl ?? null, url: p.url })
+  }
+  return out
+}
+
+// Ordem da busca: primeiro o modelo exato, depois o menor preço.
+// Um acessório que só cita o modelo (ex.: controle "compatível com C6K")
+// não pode ficar na frente da TV que É o modelo: o modelo exato é o
+// código do produto (ex.: "65C6K") no nome; a citação solta no meio do
+// nome vale menos. Só os termos com número funcionam como "modelo"
+// (C6K, 4060, 55): "TCL" sozinho não diz qual modelo é, então não pode
+// subir o ranking — senão toda TV TCL empataria na frente.
+const ACCESSORY_WORDS = [
+  'controle',
+  'remoto',
+  'capa',
+  'pelicula',
+  'suporte',
+  'cabo',
+  'adaptador',
+  'carregador',
+  'pilha',
+  'protetor'
+]
+
+function modelTier(name: string, tokens: string[]): number {
+  const words = normalizeSearchText(name)
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length > 0)
+  if (words.length === 0) return 2
+  const modelTokens = tokens.filter((t) => t.length >= 2 && /\d/.test(t))
+  if (modelTokens.length === 0) return 2
+  const isAccessory = words.some((w) => ACCESSORY_WORDS.includes(w))
+  const tail = words.slice(-3)
+  let tier = 2
+  for (const t of modelTokens) {
+    // Código do modelo no fim do nome (ex.: "... - 65C6K") ou embutido
+    // num código maior (ex.: "55C6K" contém "C6K").
+    if (tail.some((w) => /\d/.test(w) && w.includes(t))) {
+      tier = 0
+      break
+    }
+    if (words.some((w) => /\d/.test(w) && w.length > t.length && w.includes(t))) {
+      tier = 0
+      break
+    }
+  }
+  if (tier === 2) {
+    for (const t of modelTokens) {
+      if (words.some((w) => w === t || (/\d/.test(w) && w.includes(t)))) {
+        tier = 1
+        break
+      }
+    }
+  }
+  // Acessório que cita o modelo nunca fica na frente do produto que É o
+  // modelo — mesmo quando o nome dele traz o código (ex.: controle
+  // "compatível com 75C6K").
+  if (isAccessory && tier === 0) tier = 1
+  return tier
+}
+
+function sortSearchResults(results: SearchResult[], tokens: string[]): SearchResult[] {
+  return [...results].sort((a, b) => {
+    const ta = modelTier(a.name, tokens)
+    const tb = modelTier(b.name, tokens)
+    if (ta !== tb) return ta - tb
+    if (a.price === null && b.price === null) return 0
+    if (a.price === null) return 1
+    if (b.price === null) return -1
+    return a.price - b.price
+  })
+}
+
+function dedupeSearchResults(results: SearchResult[]): SearchResult[] {
+  const seenUrl = new Set<string>()
+  const seenName = new Set<string>()
+  const out: SearchResult[] = []
+  for (const r of results) {
+    const urlKey = normalizeUrlKey(r.url)
+    const nameKey = `${r.store}|${normalizeSearchText(r.name)}`
+    if (urlKey && seenUrl.has(urlKey)) continue
+    if (seenName.has(nameKey)) continue
+    if (urlKey) seenUrl.add(urlKey)
+    seenName.add(nameKey)
+    out.push(r)
+  }
+  return out
+}
+
 // Busca estilo Buscapé: procura o termo nas 3 lojas que leem preço e foto
 // (Amazon, Americanas e Carrefour) em paralelo e devolve os resultados
-// unificados, ordenados pelo menor preço. Se uma loja bloquear a busca, a
-// resposta diz isso honestamente — nunca inventa resultados.
+// unificados, ordenados primeiro pelo modelo exato e depois pelo menor
+// preço — e inclui os produtos do catálogo do site, senão uma TV que já
+// está monitorada (ex.: TCL 65C6K) nunca aparecia nos resultados. Se uma
+// loja bloquear a busca, a resposta diz isso honestamente — nunca inventa
+// resultados.
 app.get('/api/search', async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
   if (q.length < 2) {
     res.status(400).json({ error: 'Digite ao menos 2 letras para buscar.' })
     return
   }
+  const tokens = queryTokens(q)
   const [amz, ame, car] = await Promise.all([
     searchAmazon(q),
     searchAmericanas(q),
     searchCarrefour(q)
   ])
+  const catalog = catalogMatches(q)
+  const byStore = (storeId: StoreId, live: SearchResult[]): SearchResult[] =>
+    sortSearchResults(
+      dedupeSearchResults([...live, ...catalog.filter((r) => r.store === storeId)]),
+      tokens
+    ).slice(0, 60)
+  const amzAll = byStore('amazon', amz.results)
+  const ameAll = byStore('americanas', ame.results)
+  const carAll = byStore('carrefour', car.results)
+  const otherAll = sortSearchResults(
+    dedupeSearchResults(catalog.filter((r) => r.store === 'outra')),
+    tokens
+  ).slice(0, 60)
   const stores: SearchStoreStatus[] = [
-    { store: 'amazon', ok: amz.error === null, count: amz.results.length, error: amz.error },
-    { store: 'americanas', ok: ame.error === null, count: ame.results.length, error: ame.error },
-    { store: 'carrefour', ok: car.error === null, count: car.results.length, error: car.error }
+    { store: 'amazon', ok: amz.error === null, count: amzAll.length, error: amz.error },
+    { store: 'americanas', ok: ame.error === null, count: ameAll.length, error: ame.error },
+    { store: 'carrefour', ok: car.error === null, count: carAll.length, error: car.error }
   ]
-  const results = [...amz.results, ...ame.results, ...car.results].sort((a, b) => {
-    if (a.price === null && b.price === null) return 0
-    if (a.price === null) return 1
-    if (b.price === null) return -1
-    return a.price - b.price
-  })
+  const results = sortSearchResults([...amzAll, ...ameAll, ...carAll, ...otherAll], tokens)
   res.json({ query: q, results, stores })
 })
 

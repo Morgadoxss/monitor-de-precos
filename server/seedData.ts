@@ -1743,7 +1743,7 @@ const SEED_CHUNK_0: SeedDef[] = [
     category: 'tv-video',
     price: 4827.58,
     imageUrl: "https://carrefourbr.vtexassets.com/arquivos/ids/199119456/image-0.jpg?v=638915220305200000",
-    checkedAt: '2026-12-11T14:05:06.000Z'
+    checkedAt: '2026-12-11T16:54:07.000Z'
   },
   {
     name: "Smart TV Toshiba QLED 4K 65 Polegadas com Painel Antirreflexo, Processador de AI Zr, Som Aprimorado por AI, Modo Game 65M450SS Bivolt (exemplo)",
@@ -3381,9 +3381,39 @@ const SEED_CHUNK_0: SeedDef[] = [
     url: "https://www.americanas.com.br/smart-tv-4k-tcl-qd-mini-led-65-polegadas-com-hdmi-2-1-dolby-vision-iq-subwoofer-144hz-vrr-e-wi-fi-65c6k-17579ag6059c1712/p",
     targetPrice: 4310,
     category: 'tv-video',
-    price: 4792.98,
+    price: 4649.19,
     imageUrl: "https://americanas.vtexassets.com/arquivos/ids/37890798/Smart-TV-4K-TCL-QD-Mini-LED-65”-Polegadas-com-HDMI-21-Dolby-Vision-IQ-Subwoofer-144Hz-VRR-e-Wi-Fi---65C6K.jpg?v=639293076139100000",
-    checkedAt: '2026-12-11T14:05:06.000Z'
+    checkedAt: '2026-12-11T16:54:07.000Z'
+  },
+  {
+    name: "Smart TV 4K TCL 55C6K MiniLED 120Hz Google TV 55\" (exemplo)",
+    store: 'americanas',
+    url: "https://www.americanas.com.br/smart-tv-55--tcl-4k-uhd-miniled-55c6k-120hz-google-tv-aipq-google-assistente-4-hdmi-2-usb-8296688/p",
+    targetPrice: 3590,
+    category: 'tv-video',
+    price: 3999,
+    imageUrl: "https://americanas.vtexassets.com/arquivos/ids/36975232/image-21a9393e019743b98e9663131a63515f.jpg?v=638993291061230000",
+    checkedAt: '2026-12-11T16:54:07.000Z'
+  },
+  {
+    name: "Smart TV 4K TCL 65C6K Mini LED 65\" 120Hz Google TV (exemplo)",
+    store: 'americanas',
+    url: "https://www.americanas.com.br/smart-tv--65--tcl-4k-uhd-miniled-65c6k-120hz-google-tv-aipq-google-assistente-4-hdmi-2-usb-8296777/p",
+    targetPrice: 4810,
+    category: 'tv-video',
+    price: 5349,
+    imageUrl: "https://americanas.vtexassets.com/arquivos/ids/36976426/image-b00b3621f2634d198c4fa76b3740c2f7.jpg?v=638993293149500000",
+    checkedAt: '2026-12-11T16:54:07.000Z'
+  },
+  {
+    name: "Smart TV 4K TCL 50C6KS MiniLED Google TV 50\" (exemplo)",
+    store: 'americanas',
+    url: "https://www.americanas.com.br/smart-tv-50--tcl-4k-uhd-miniled-c6ks-50c6ks-google-tv-2025-8368573/p",
+    targetPrice: 2690,
+    category: 'tv-video',
+    price: 2999,
+    imageUrl: "https://americanas.vtexassets.com/arquivos/ids/37425004/image-ad3d4e9fc0354e91928d79aed104462c.jpg?v=639149933299670000",
+    checkedAt: '2026-12-11T16:54:07.000Z'
   },
   {
     name: "Monitor 60Hz Full HD WB Office 12322 Portátil 15,6\" IPS Horizontal e Vertical WBMP01BK (exemplo)",
