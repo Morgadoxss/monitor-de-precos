@@ -55,7 +55,7 @@ function cleanSearchName(name: string): string {
 
 function Sparkline({ points }: { points: { price: number; checkedAt: string }[] }) {
   if (points.length < 2) {
-    return <p className="text-xs text-slate-400 dark:text-slate-500">Sem histórico suficiente para o gráfico ainda.</p>
+    return <p className="text-xs text-[var(--pm-muted)]">Sem histórico suficiente para o gráfico ainda.</p>
   }
   const values = points.map((p) => p.price)
   const min = Math.min(...values)
@@ -70,28 +70,28 @@ function Sparkline({ points }: { points: { price: number; checkedAt: string }[] 
     return `${x.toFixed(1)},${y.toFixed(1)}`
   })
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="h-16 w-full">
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-16 w-full text-[var(--pm-text)]">
       <polyline
         points={coords.join(' ')}
         fill="none"
-        stroke="#059669"
+        stroke="currentColor"
         strokeWidth="2"
         strokeLinejoin="round"
         strokeLinecap="round"
       />
       {coords.map((c, i) => {
         const [x, y] = c.split(',')
-        return <circle key={i} cx={x} cy={y} r="2.5" fill="#059669" />
+        return <circle key={i} cx={x} cy={y} r="2.5" fill="currentColor" />
       })}
     </svg>
   )
 }
 
-function ProductImage({ src, name }: { src?: string | null; name: string }) {
+function ProductImage({ src, name, compact }: { src?: string | null; name: string; compact?: boolean }) {
   const [failed, setFailed] = useState(false)
   if (!src || failed) {
     return (
-      <div className="flex h-32 w-full items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-400 dark:text-slate-500">
+      <div className={`flex ${compact ? 'h-24' : 'h-32'} w-full items-center justify-center rounded-[10px] bg-[var(--pm-photo)] text-xs font-medium text-[var(--pm-muted)]`}>
         Sem foto disponível
       </div>
     )
@@ -103,7 +103,7 @@ function ProductImage({ src, name }: { src?: string | null; name: string }) {
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className="h-32 w-full rounded-xl bg-slate-100 dark:bg-slate-800 object-contain p-2"
+      className={`${compact ? 'h-24' : 'h-32'} w-full rounded-[10px] bg-[var(--pm-photo)] object-contain p-2`}
     />
   )
 }
@@ -132,6 +132,12 @@ export default function App() {
 
   const [storeFilter, setStoreFilter] = useState<'todas' | StoreId>('todas')
   const [categoryFilter, setCategoryFilter] = useState<'todas' | CategoryId>('todas')
+
+  // Painel de filtros recolhível: as fileiras de loja e categoria ficam
+  // dentro do botão "Filtros" em vez de ocuparem linhas no topo.
+  const [showFilters, setShowFilters] = useState(false)
+  const activeFilterCount =
+    (storeFilter !== 'todas' ? 1 : 0) + (categoryFilter !== 'todas' ? 1 : 0)
   const [sortBy, setSortBy] = useState<'desconto' | 'menor-preco' | 'recentes'>('desconto')
 
   const [manualPrice, setManualPrice] = useState<Record<string, string>>({})
@@ -173,12 +179,12 @@ export default function App() {
     storeChipsRef.current
       ?.querySelector('[data-active="true"]')
       ?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
-  }, [storeFilter])
+  }, [storeFilter, showFilters])
   useEffect(() => {
     categoryChipsRef.current
       ?.querySelector('[data-active="true"]')
       ?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
-  }, [categoryFilter])
+  }, [categoryFilter, showFilters])
 
   // Carrossel "Ofertas agora": rola os cards para o lado.
   function scrollDeals(dir: 1 | -1) {
@@ -433,19 +439,19 @@ export default function App() {
   }, [searchResults, searchSort])
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-      <header className="sticky top-0 z-20 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 dark:border-slate-800 dark:bg-slate-900/95 shadow-sm backdrop-blur">
+    <div className="min-h-screen bg-[var(--pm-bg)]">
+      <header className="sticky top-0 z-20 border-b border-[var(--pm-border)] bg-[var(--pm-surface)]">
         <div className="mx-auto max-w-6xl px-3 pb-2 pt-2 sm:px-4 sm:pb-3 sm:pt-4">
           <div className="flex items-center justify-between gap-2 sm:gap-3">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-base font-extrabold text-white sm:h-10 sm:w-10 sm:rounded-xl sm:text-lg">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6.5px] bg-[var(--pm-accent)] text-base font-extrabold text-[var(--pm-on-accent)] sm:h-10 sm:w-10 sm:text-lg">
                 R$
               </span>
               <div className="min-w-0">
-                <h1 className="truncate text-lg font-extrabold leading-tight text-slate-900 dark:text-white sm:text-2xl">
+                <h1 className="truncate text-lg font-extrabold leading-tight tracking-[-0.02em] text-[var(--pm-text)] sm:text-2xl">
                   Tá Barato?
                 </h1>
-                <p className="hidden text-xs text-slate-500 dark:text-slate-400 sm:block">Compare preços antes de comprar</p>
+                <p className="hidden text-xs text-[var(--pm-muted)] sm:block">Compare preços antes de comprar</p>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -453,7 +459,7 @@ export default function App() {
                 onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
                 aria-label={theme === 'dark' ? 'Mudar para tema claro' : 'Mudar para tema escuro'}
                 title={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-100 dark:bg-slate-800 dark:text-amber-300 dark:ring-slate-700 dark:hover:bg-slate-700 sm:h-10 sm:w-10"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--pm-surface)] text-[var(--pm-muted)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)] sm:h-10 sm:w-10"
               >
                 {theme === 'dark' ? (
                   <svg
@@ -492,7 +498,7 @@ export default function App() {
                 disabled={checking || products.length === 0}
                 aria-label="Verificar preços agora"
                 title="Verificar preços agora"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white shadow hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:disabled:bg-slate-700 dark:disabled:text-slate-500 sm:h-auto sm:w-auto sm:px-4 sm:py-2 sm:text-sm sm:font-semibold"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--pm-accent)] text-[var(--pm-on-accent)] hover:bg-[var(--pm-accent2)] disabled:cursor-not-allowed disabled:opacity-50 sm:h-auto sm:w-auto sm:px-4 sm:py-2 sm:text-sm sm:font-semibold"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -526,22 +532,22 @@ export default function App() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar qualquer produto... ex.: RTX 4060, TV 55 polegadas, air fryer"
-              className="h-10 w-full rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 px-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none sm:h-12 sm:px-4 sm:text-base"
+              className="h-10 w-full rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-3 text-sm text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] focus:border-[var(--pm-accent)] focus:outline-none sm:h-12 sm:px-4 sm:text-base"
             />
             <button
               type="submit"
               disabled={searching}
-              className="h-10 shrink-0 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white shadow hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 sm:h-12 sm:px-5 sm:text-base"
+              className="h-10 shrink-0 rounded-[10px] bg-[var(--pm-accent)] px-4 text-sm font-bold text-[var(--pm-on-accent)] hover:bg-[var(--pm-accent2)] disabled:opacity-50 sm:h-12 sm:px-5 sm:text-base"
             >
               {searching ? 'Buscando...' : 'Buscar'}
             </button>
           </form>
           {checking && checkProgress && (
-            <p className="mt-2 text-center text-xs font-medium text-emerald-700 dark:text-emerald-400 sm:hidden">
+            <p className="mt-2 text-center text-xs font-medium text-[var(--pm-text)] sm:hidden">
               {checkProgress}
             </p>
           )}
-          <p className="mt-2 hidden text-center text-xs text-slate-500 dark:text-slate-400 sm:block">
+          <p className="mt-2 hidden text-center text-xs text-[var(--pm-muted)] sm:block">
             Busca ao mesmo tempo na <strong>Amazon</strong>, <strong>Americanas</strong> e{' '}
             <strong>Carrefour</strong> — e mostra o menor preço primeiro.
           </p>
@@ -550,12 +556,12 @@ export default function App() {
 
       <main className="mx-auto max-w-6xl px-4 py-4 sm:py-6">
         {error && (
-          <div className="mb-4 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-800 dark:text-red-200">
+          <div className="mb-4 rounded-[10px] border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-800 dark:text-red-200">
             {error}
           </div>
         )}
         {notice && (
-          <div className="mb-4 rounded-xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950 px-4 py-3 text-sm text-green-800 dark:text-green-200">
+          <div className="mb-4 rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-4 py-3 text-sm text-[var(--pm-text)]">
             {notice}
           </div>
         )}
@@ -563,10 +569,10 @@ export default function App() {
         {deals.length > 0 && (
           <section className="mb-8">
             <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+              <h2 className="text-xl font-extrabold text-[var(--pm-text)]">
                 Ofertas agora ({deals.length})
               </h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-sm text-[var(--pm-muted)]">
                 Estes produtos estão no preço-alvo ou abaixo dele:
               </p>
               <div className="ml-auto hidden gap-2 sm:flex">
@@ -575,7 +581,7 @@ export default function App() {
                   onClick={() => scrollDeals(-1)}
                   aria-label="Ver ofertas anteriores"
                   title="Ver ofertas anteriores"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-lg font-bold text-slate-700 shadow ring-1 ring-slate-300 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-800"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--pm-surface)] text-lg font-bold text-[var(--pm-text)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]"
                 >
                   ‹
                 </button>
@@ -584,7 +590,7 @@ export default function App() {
                   onClick={() => scrollDeals(1)}
                   aria-label="Ver próximas ofertas"
                   title="Ver próximas ofertas"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-lg font-bold text-slate-700 shadow ring-1 ring-slate-300 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-800"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--pm-surface)] text-lg font-bold text-[var(--pm-text)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]"
                 >
                   ›
                 </button>
@@ -604,29 +610,29 @@ export default function App() {
                 return (
                   <article
                     key={p.id}
-                    className="w-[78%] shrink-0 snap-start rounded-2xl border-2 border-green-500 bg-white p-3 shadow-sm transition hover:shadow-md dark:border-green-600 dark:bg-slate-900 sm:w-[300px] lg:w-[320px]"
+                    className="w-[78%] shrink-0 snap-start rounded-[10px] border-2 border-[var(--pm-accent)] bg-[var(--pm-surface)] p-3 sm:w-[300px] lg:w-[320px]"
                   >
                     <ProductImage src={p.imageUrl} name={p.name} />
-                    <h3 className="mt-2 line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-slate-900 dark:text-white">
+                    <h3 className="mt-2 line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-[var(--pm-text)]">
                       {p.name}
                     </h3>
                     <div className="mt-1 flex flex-wrap items-center gap-1">
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      <span className="rounded-full bg-[var(--pm-surface2)] px-2 py-0.5 text-xs font-bold text-[var(--pm-muted)]">
                         {STORE_LABELS[p.store] ?? p.store}
                       </span>
-                      <span className="rounded-full bg-green-600 px-2 py-0.5 text-xs font-extrabold text-white">
+                      <span className="rounded-full bg-[var(--pm-badge)] px-2 py-0.5 text-xs font-extrabold text-[var(--pm-badge-text)]">
                         OFERTA!
                       </span>
                       {belowPct > 0 && (
-                        <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-700 dark:bg-green-900 dark:text-green-300">
+                        <span className="rounded-full bg-[var(--pm-surface2)] px-2 py-0.5 text-xs font-bold text-[var(--pm-text)]">
                           {belowPct}% abaixo da meta
                         </span>
                       )}
                     </div>
-                    <p className="mt-2 text-2xl font-extrabold text-green-700 dark:text-green-400">
+                    <p className="mt-2 text-2xl font-extrabold text-[var(--pm-price)]">
                       {cur !== null ? formatBRL(cur) : 'Preço não lido ainda'}
                     </p>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 text-xs text-[var(--pm-muted)]">
                       Meta: {formatBRL(target)}
                       {lowestPrice(p) !== null && lowestPrice(p) !== cur
                         ? ` · Menor já visto: ${formatBRL(lowestPrice(p)!)}`
@@ -636,7 +642,7 @@ export default function App() {
                       href={p.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-2 block rounded-xl bg-green-600 px-3 py-1.5 text-center text-sm font-bold text-white shadow hover:bg-green-700"
+                      className="mt-2 block rounded-[7.5px] bg-[var(--pm-accent)] px-3 py-1.5 text-center text-sm font-bold text-[var(--pm-on-accent)] hover:bg-[var(--pm-accent2)]"
                     >
                       Ver na loja
                     </a>
@@ -650,7 +656,7 @@ export default function App() {
         {searchedQuery !== null && (
           <section ref={searchRef} className="mb-8 scroll-mt-28 sm:scroll-mt-40">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+              <h2 className="text-xl font-extrabold text-[var(--pm-text)]">
                 {compareFor ? `Comparando preços de: ${compareFor}` : `Resultados para "${searchedQuery}"`}
               </h2>
               <button
@@ -660,16 +666,16 @@ export default function App() {
                   setSearchStores([])
                   setCompareFor(null)
                 }}
-                className="rounded-full bg-white dark:bg-slate-900 px-3 py-1 text-xs font-semibold text-slate-600 dark:text-slate-400 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-full bg-[var(--pm-surface)] px-3 py-1 text-xs font-semibold text-[var(--pm-muted)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]"
               >
                 Limpar busca
               </button>
-              <label className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400">
+              <label className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-[var(--pm-muted)]">
                 Ordenar:
                 <select
                   value={searchSort}
                   onChange={(e) => setSearchSort(e.target.value as SearchSort)}
-                  className="rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-bold text-slate-700 dark:text-slate-200 focus:border-emerald-500 focus:outline-none"
+                  className="rounded-[7px] border border-[var(--pm-border)] bg-[var(--pm-surface)] px-2.5 py-1 text-xs font-bold text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none"
                 >
                   <option value="relevancia">Relevância</option>
                   <option value="menor-preco">Menor preço</option>
@@ -678,8 +684,8 @@ export default function App() {
               </label>
             </div>
 
-            <p className="mb-3 flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500 dark:text-slate-400">
-              <span className="font-bold text-slate-700 dark:text-slate-200">
+            <p className="mb-3 flex flex-wrap items-center gap-x-1.5 text-xs text-[var(--pm-muted)]">
+              <span className="font-bold text-[var(--pm-text)]">
                 {totalSearchCount} resultado(s)
               </span>
               {searchStores.map((s) => (
@@ -693,52 +699,52 @@ export default function App() {
             </p>
 
             {searching ? (
-              <p className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 text-center text-sm text-slate-500 dark:text-slate-400">
+              <p className="rounded-[10px] border border-dashed border-[var(--pm-border)] bg-[var(--pm-surface)] p-6 text-center text-sm text-[var(--pm-muted)]">
                 Buscando nas lojas...
               </p>
             ) : searchResults.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 text-center text-sm text-slate-500 dark:text-slate-400">
+              <p className="rounded-[10px] border border-dashed border-[var(--pm-border)] bg-[var(--pm-surface)] p-6 text-center text-sm text-[var(--pm-muted)]">
                 Nenhum resultado com preço encontrado para essa busca. Tente outro termo.
               </p>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
                 {sortedSearchResults.map((r) => {
                   const already = trackedUrls.has(normalizeUrl(r.url))
                   const isCheapest = cheapestPrice !== null && r.price === cheapestPrice
                   return (
                     <article
                       key={`${r.store}-${r.url}`}
-                      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-sm transition hover:shadow-md"
+                      className="rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface)] p-2"
                     >
-                      <ProductImage src={r.imageUrl} name={r.name} />
+                      <ProductImage src={r.imageUrl} name={r.name} compact />
                       <div className="mt-2 flex items-start justify-between gap-2">
-                        <h3 className="line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-slate-900 dark:text-white">
+                        <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-bold leading-snug text-[var(--pm-text)]">
                           {r.name}
                         </h3>
                       </div>
                       <div className="mt-1 flex flex-wrap gap-1">
-                        <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-bold text-slate-700 dark:text-slate-300">
+                        <span className="rounded-full bg-[var(--pm-surface2)] px-2 py-0.5 text-xs font-bold text-[var(--pm-text)]">
                           {STORE_LABELS[r.store] ?? r.store}
                         </span>
                         {isCheapest && (
-                          <span className="rounded-full bg-green-600 px-2 py-0.5 text-xs font-bold text-white">
+                          <span className="rounded-full bg-[var(--pm-badge)] px-2 py-0.5 text-xs font-bold text-[var(--pm-badge-text)]">
                             Menor preço
                           </span>
                         )}
                       </div>
-                      <p className="mt-2 text-2xl font-extrabold text-emerald-700 dark:text-emerald-400">
+                      <p className="mt-2 text-xl font-extrabold text-[var(--pm-price)] sm:text-2xl">
                         {r.price !== null ? formatBRL(r.price) : 'Preço não informado'}
                       </p>
-                      <div className="mt-2 flex gap-2">
+                      <div className="mt-2 flex flex-col gap-1.5 sm:flex-row sm:gap-2">
                         {already ? (
-                          <span className="flex-1 rounded-xl border border-green-600 dark:border-green-500 px-3 py-2 text-center text-sm font-bold text-green-700 dark:text-green-300">
+                          <span className="w-full rounded-[7.5px] border border-[var(--pm-accent)] px-3 py-1.5 text-center text-xs font-bold text-[var(--pm-text)] sm:w-auto sm:flex-1 sm:text-sm">
                             Já monitorando ✓
                           </span>
                         ) : (
                           <button
                             onClick={() => handleMonitor(r)}
                             disabled={monitoringUrl === r.url}
-                            className="flex-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-sm font-bold text-white shadow hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700"
+                            className="w-full rounded-[7.5px] bg-[var(--pm-accent)] px-3 py-1.5 text-xs font-bold text-[var(--pm-on-accent)] hover:bg-[var(--pm-accent2)] disabled:opacity-50 sm:w-auto sm:flex-1 sm:text-sm"
                           >
                             {monitoringUrl === r.url ? 'Adicionando...' : 'Monitorar'}
                           </button>
@@ -747,7 +753,7 @@ export default function App() {
                           href={r.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="rounded-xl border border-emerald-600 px-3 py-1.5 text-sm font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950"
+                          className="w-full rounded-[7.5px] border border-[var(--pm-accent)] px-3 py-1.5 text-center text-xs font-bold text-[var(--pm-text)] hover:bg-[var(--pm-surface2)] sm:w-auto sm:text-sm"
                         >
                           Ver na loja
                         </a>
@@ -760,28 +766,28 @@ export default function App() {
           </section>
         )}
 
-        <section className="mb-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm sm:p-5">
-          <h2 className="mb-1 text-lg font-extrabold text-slate-900 dark:text-white">Adicionar produto por link</h2>
-          <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
+        <section className="mb-8 rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface)] p-4 sm:p-5">
+          <h2 className="mb-1 text-lg font-extrabold text-[var(--pm-text)]">Adicionar produto por link</h2>
+          <p className="mb-3 text-sm text-[var(--pm-muted)]">
             Achou um produto fora da busca? Cole o link dele aqui para monitorar.
           </p>
           <form onSubmit={handleAdd} className="grid gap-3 md:grid-cols-2">
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+            <label className="block text-sm font-medium text-[var(--pm-text)]">
               Nome do produto
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
                 placeholder="Ex.: SSD Kingston A400 480GB"
-                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
+                className="mt-1 w-full rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-3 py-2 text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none"
               />
             </label>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+            <label className="block text-sm font-medium text-[var(--pm-text)]">
               Loja
               <select
                 value={store}
                 onChange={(e) => setStore(e.target.value as StoreId)}
-                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
+                className="mt-1 w-full rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-3 py-2 text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none"
               >
                 {STORE_IDS.map((s) => (
                   <option key={s} value={s}>
@@ -790,7 +796,7 @@ export default function App() {
                 ))}
               </select>
             </label>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 md:col-span-2">
+            <label className="block text-sm font-medium text-[var(--pm-text)] md:col-span-2">
               Link do produto
               <input
                 value={url}
@@ -798,25 +804,25 @@ export default function App() {
                 required
                 type="url"
                 placeholder="Cole aqui o link do produto na loja"
-                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
+                className="mt-1 w-full rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-3 py-2 text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none"
               />
             </label>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+            <label className="block text-sm font-medium text-[var(--pm-text)]">
               Preço-alvo (opcional)
               <input
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
                 inputMode="decimal"
                 placeholder="Ex.: 250 — avise quando chegar a esse valor"
-                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
+                className="mt-1 w-full rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-3 py-2 text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none"
               />
             </label>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+            <label className="block text-sm font-medium text-[var(--pm-text)]">
               Categoria
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as CategoryId)}
-                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
+                className="mt-1 w-full rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-3 py-2 text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none"
               >
                 {CATEGORY_IDS.map((c) => (
                   <option key={c} value={c}>
@@ -825,27 +831,27 @@ export default function App() {
                 ))}
               </select>
             </label>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 md:col-span-2">
+            <label className="block text-sm font-medium text-[var(--pm-text)] md:col-span-2">
               Link da foto (opcional)
               <input
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
                 type="url"
                 placeholder="Cole o link de uma imagem do produto — se vazio, o site tenta buscar a foto na loja"
-                className="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
+                className="mt-1 w-full rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-3 py-2 text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none"
               />
             </label>
             <div className="flex items-end">
               <button
                 type="submit"
                 disabled={adding}
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white shadow hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700"
+                className="rounded-[7.5px] bg-[var(--pm-accent)] px-4 py-2 text-sm font-bold text-[var(--pm-on-accent)] hover:bg-[var(--pm-accent2)] disabled:opacity-50"
               >
                 {adding ? 'Adicionando...' : 'Adicionar e monitorar'}
               </button>
             </div>
           </form>
-          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-3 text-xs text-[var(--pm-muted)]">
             Dica: use o link da página do produto, não da busca. Só entram no site lojas que
             permitem a leitura automática de preço e foto. Se a leitura falhar, o site mostra o
             aviso e você pode registrar o preço manualmente.
@@ -854,14 +860,39 @@ export default function App() {
 
         <section>
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+            <h2 className="text-xl font-extrabold text-[var(--pm-text)]">
               Produtos monitorados ({products.length})
             </h2>
             <div className="ml-auto flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setShowFilters((v) => !v)}
+                aria-expanded={showFilters}
+                className="flex items-center gap-1.5 rounded-[7px] border border-[var(--pm-border)] bg-[var(--pm-surface)] px-3 py-1.5 text-sm font-bold text-[var(--pm-text)] hover:bg-[var(--pm-surface2)]"
+              >
+                Filtros
+                {storeFilter !== 'todas' && (
+                  <span className="font-semibold text-[var(--pm-muted)]">
+                    · {STORE_LABELS[storeFilter]}
+                  </span>
+                )}
+                {activeFilterCount > 0 && (
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--pm-accent)] text-[11px] font-extrabold text-[var(--pm-on-accent)]">
+                    {activeFilterCount}
+                  </span>
+                )}
+                <span
+                  className={`inline-block text-[10px] transition-transform ${
+                    showFilters ? 'rotate-180' : ''
+                  }`}
+                >
+                  ▼
+                </span>
+              </button>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as 'desconto' | 'menor-preco' | 'recentes')}
-                className="rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm font-medium dark:text-slate-100"
+                className="rounded-[7px] border border-[var(--pm-border)] bg-[var(--pm-surface)] px-3 py-1.5 text-sm font-medium text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none"
               >
                 <option value="desconto">Maior desconto</option>
                 <option value="menor-preco">Menor preço</option>
@@ -870,56 +901,51 @@ export default function App() {
             </div>
           </div>
 
-          <div
-            ref={storeChipsRef}
-            className="no-scrollbar -mx-4 mb-3 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1 sm:mb-4"
-          >
-            <button
-              onClick={() => setStoreFilter('todas')}
-              data-active={storeFilter === 'todas' ? 'true' : undefined}
-              className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
-                storeFilter === 'todas'
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              Todos
-            </button>
-            {STORE_IDS.map((s) => (
-              <button
-                key={s}
-                onClick={() => setStoreFilter(s)}
-                data-active={storeFilter === s ? 'true' : undefined}
-                className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
-                  storeFilter === s
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
+          {showFilters && (
+            <div className="mb-4 rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface)] p-3">
+              <p className="mb-2 text-xs font-bold text-[var(--pm-text)]">Loja</p>
+              <div
+                ref={storeChipsRef}
+                className="no-scrollbar -mx-1 mb-3 flex flex-nowrap gap-2 overflow-x-auto px-1 pb-1"
               >
-                {STORE_LABELS[s]}
-              </button>
-            ))}
-          </div>
-
-          {loading ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400">Carregando produtos...</p>
-          ) : visible.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 text-center text-sm text-slate-500 dark:text-slate-400">
-              Nenhum produto por aqui ainda. Busque um produto acima ou adicione por link.
-            </p>
-          ) : (
-            <>
+                <button
+                  onClick={() => setStoreFilter('todas')}
+                  data-active={storeFilter === 'todas' ? 'true' : undefined}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
+                    storeFilter === 'todas'
+                      ? 'bg-[var(--pm-accent)] text-[var(--pm-on-accent)]'
+                      : 'bg-[var(--pm-surface)] text-[var(--pm-muted)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]'
+                  }`}
+                >
+                  Todos
+                </button>
+                {STORE_IDS.map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => setStoreFilter(s)}
+                    data-active={storeFilter === s ? 'true' : undefined}
+                    className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
+                      storeFilter === s
+                        ? 'bg-[var(--pm-accent)] text-[var(--pm-on-accent)]'
+                        : 'bg-[var(--pm-surface)] text-[var(--pm-muted)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]'
+                    }`}
+                  >
+                    {STORE_LABELS[s]}
+                  </button>
+                ))}
+              </div>
+              <p className="mb-2 text-xs font-bold text-[var(--pm-text)]">Categoria</p>
               <div
                 ref={categoryChipsRef}
-                className="no-scrollbar -mx-4 mb-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1"
+                className="no-scrollbar -mx-1 flex flex-nowrap gap-2 overflow-x-auto px-1 pb-1"
               >
                 <button
                   onClick={() => setCategoryFilter('todas')}
                   data-active={categoryFilter === 'todas' ? 'true' : undefined}
                   className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
                     categoryFilter === 'todas'
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      ? 'bg-[var(--pm-accent)] text-[var(--pm-on-accent)]'
+                      : 'bg-[var(--pm-surface)] text-[var(--pm-muted)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]'
                   }`}
                 >
                   Todas as categorias
@@ -931,15 +957,26 @@ export default function App() {
                     data-active={categoryFilter === c ? 'true' : undefined}
                     className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
                       categoryFilter === c
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        ? 'bg-[var(--pm-accent)] text-[var(--pm-on-accent)]'
+                        : 'bg-[var(--pm-surface)] text-[var(--pm-muted)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]'
                     }`}
                   >
                     {CATEGORY_LABELS[c]}
                   </button>
                 ))}
               </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            </div>
+          )}
+
+          {loading ? (
+            <p className="text-sm text-[var(--pm-muted)]">Carregando produtos...</p>
+          ) : visible.length === 0 ? (
+            <p className="rounded-[10px] border border-dashed border-[var(--pm-border)] bg-[var(--pm-surface)] p-6 text-center text-sm text-[var(--pm-muted)]">
+              Nenhum produto por aqui ainda. Busque um produto acima ou adicione por link.
+            </p>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
                 {visible.slice(0, visibleLimit).map((p) => {
                   const cur = currentPrice(p)
                   const low = lowestPrice(p)
@@ -949,42 +986,42 @@ export default function App() {
                   return (
                     <article
                       key={p.id}
-                      className={`rounded-2xl border bg-white dark:bg-slate-900 p-3 shadow-sm transition hover:shadow-md ${
-                        deal ? 'border-green-400 dark:border-green-600 dark:border-green-500 ring-1 ring-green-300 dark:ring-green-700' : 'border-slate-200 dark:border-slate-800'
+                      className={`rounded-[10px] bg-[var(--pm-surface)] p-2 ${
+                        deal ? 'border-2 border-[var(--pm-accent)]' : 'border border-[var(--pm-border)]'
                       }`}
                     >
-                      <ProductImage src={p.imageUrl} name={p.name} />
+                      <ProductImage src={p.imageUrl} name={p.name} compact />
                       <div className="mt-2 flex items-start justify-between gap-2">
-                        <h3 className="line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-slate-900 dark:text-white">
+                        <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-bold leading-snug text-[var(--pm-text)]">
                           {p.name}
                         </h3>
                         {deal && (
-                          <span className="shrink-0 rounded-full bg-green-600 px-2 py-1 text-xs font-extrabold text-white">
+                          <span className="shrink-0 rounded-full bg-[var(--pm-badge)] px-2 py-1 text-xs font-extrabold text-[var(--pm-badge-text)]">
                             OFERTA!
                           </span>
                         )}
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-1">
-                        <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-bold text-slate-700 dark:text-slate-300">
+                        <span className="rounded-full bg-[var(--pm-surface2)] px-2 py-0.5 text-xs font-bold text-[var(--pm-text)]">
                           {STORE_LABELS[p.store] ?? p.store}
                         </span>
-                        <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                        <span className="rounded-full bg-[var(--pm-surface2)] px-2 py-0.5 text-xs font-semibold text-[var(--pm-muted)]">
                           {CATEGORY_LABELS[p.category || 'outros']}
                         </span>
                         {p.example && (
-                          <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          <span className="rounded-full bg-[var(--pm-surface2)] px-2 py-0.5 text-xs font-semibold text-[var(--pm-muted)]">
                             Exemplo
                           </span>
                         )}
                         {p.targetPrice !== null && !deal && (
-                          <span className="rounded-full bg-emerald-100 dark:bg-emerald-950 px-2 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                          <span className="rounded-full bg-[var(--pm-surface2)] px-2 py-0.5 text-xs font-bold text-[var(--pm-text)]">
                             Meta: {formatBRL(p.targetPrice)}
                           </span>
                         )}
                       </div>
 
                       <div className="mt-2 flex items-end gap-2">
-                        <span className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400">
+                        <span className="text-xl font-extrabold text-[var(--pm-price)] sm:text-2xl">
                           {cur !== null
                             ? formatBRL(cur)
                             : p.lastError
@@ -992,12 +1029,12 @@ export default function App() {
                               : 'Buscando preço e foto…'}
                         </span>
                         {disc !== null && (
-                          <span className="mb-1 rounded bg-green-100 dark:bg-green-900 px-1.5 py-0.5 text-xs font-bold text-green-700 dark:text-green-300">
+                          <span className="mb-1 rounded bg-[var(--pm-surface2)] px-1.5 py-0.5 text-xs font-bold text-[var(--pm-text)]">
                             -{disc}% da máxima
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      <p className="mt-1 text-xs text-[var(--pm-muted)]">
                         Menor preço já visto: {low !== null ? formatBRL(low) : '—'}
                         {high !== null && high !== low ? ` · Maior: ${formatBRL(high)}` : ''}
                         <br />
@@ -1005,7 +1042,7 @@ export default function App() {
                       </p>
 
                       {p.lastError && (
-                        <p className="mt-2 rounded-lg bg-amber-50 dark:bg-amber-950 px-2 py-1 text-xs text-amber-800 dark:text-amber-200">
+                        <p className="mt-2 rounded-[6.5px] bg-amber-50 dark:bg-amber-950 px-2 py-1 text-xs text-amber-800 dark:text-amber-200">
                           {p.lastError}
                         </p>
                       )}
@@ -1013,7 +1050,7 @@ export default function App() {
                       <div className="mt-2">
                         <Sparkline points={p.history} />
                         {p.history.length > 0 && (
-                          <p className="text-xs text-slate-400 dark:text-slate-500">
+                          <p className="text-xs text-[var(--pm-muted)]">
                             {p.history.length} registro(s) de preço
                           </p>
                         )}
@@ -1024,32 +1061,32 @@ export default function App() {
                           href={p.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="rounded-xl border border-emerald-600 px-3 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950"
+                          className="rounded-[7.5px] border border-[var(--pm-accent)] px-3 py-1.5 text-xs font-bold text-[var(--pm-text)] hover:bg-[var(--pm-surface2)]"
                         >
                           Ver na loja
                         </a>
                         <button
                           onClick={() => handleCompare(p)}
-                          className="rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          className="rounded-[7.5px] border border-[var(--pm-border)] px-3 py-1.5 text-xs font-bold text-[var(--pm-muted)] hover:bg-[var(--pm-surface2)]"
                         >
                           Ver em outras lojas
                         </button>
                         <button
                           onClick={() => handleCheckOne(p.id)}
                           disabled={checkingId === p.id}
-                          className="rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:bg-slate-100 dark:disabled:bg-slate-800 dark:bg-slate-800"
+                          className="rounded-[7.5px] border border-[var(--pm-border)] px-3 py-1.5 text-xs font-bold text-[var(--pm-muted)] hover:bg-[var(--pm-surface2)] disabled:opacity-50"
                         >
                           {checkingId === p.id ? 'Verificando...' : 'Verificar este'}
                         </button>
                         <button
                           onClick={() => handleDelete(p.id, p.name)}
-                          className="rounded-xl border border-red-200 dark:border-red-800 px-3 py-1.5 text-xs font-bold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 dark:bg-red-950"
+                          className="rounded-[7.5px] border border-red-200 dark:border-red-800 px-3 py-1.5 text-xs font-bold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950"
                         >
                           Remover
                         </button>
                       </div>
 
-                      <div className="mt-2 flex gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
+                      <div className="mt-2 flex gap-2 border-t border-[var(--pm-border)] pt-3">
                         <input
                           value={manualPrice[p.id] || ''}
                           onChange={(e) =>
@@ -1057,11 +1094,11 @@ export default function App() {
                           }
                           inputMode="decimal"
                           placeholder="Registrar preço manualmente (R$)"
-                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none"
+                          className="w-full rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-2 py-1.5 text-xs text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none"
                         />
                         <button
                           onClick={() => handleManualPrice(p.id)}
-                          className="shrink-0 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                          className="shrink-0 rounded-[7.5px] bg-[var(--pm-accent)] px-3 py-1.5 text-xs font-bold text-[var(--pm-on-accent)] hover:bg-[var(--pm-accent2)]"
                         >
                           Registrar
                         </button>
@@ -1071,13 +1108,13 @@ export default function App() {
                 })}
               </div>
               <div className="mt-6 text-center">
-                <p className="mb-2 text-sm text-slate-500 dark:text-slate-400">
+                <p className="mb-2 text-sm text-[var(--pm-muted)]">
                   Mostrando {Math.min(visibleLimit, visible.length)} de {visible.length} produto(s)
                 </p>
                 {visible.length > visibleLimit && (
                   <button
                     onClick={() => setVisibleLimit((l) => l + PAGE_SIZE)}
-                    className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow hover:bg-emerald-700"
+                    className="rounded-[7.5px] bg-[var(--pm-accent)] px-6 py-3 text-sm font-bold text-[var(--pm-on-accent)] hover:bg-[var(--pm-accent2)]"
                   >
                     Carregar mais ({visible.length - visibleLimit} restantes)
                   </button>
@@ -1087,7 +1124,7 @@ export default function App() {
           )}
         </section>
 
-        <footer className="mt-10 border-t border-slate-200 dark:border-slate-800 pt-4 text-center text-xs text-slate-500 dark:text-slate-400">
+        <footer className="mt-10 border-t border-[var(--pm-border)] pt-4 text-center text-xs text-[var(--pm-muted)]">
           O Tá Barato? busca os preços nas lojas e mostra os alertas aqui no site. Se a
           leitura automática falhar, o site avisa e você pode registrar o preço manualmente.
           Preços exibidos são os informados pelas lojas no momento da verificação.
