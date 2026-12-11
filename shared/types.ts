@@ -1,52 +1,16 @@
-export type StoreId =
-  | 'amazon'
-  | 'mercado-livre'
-  | 'shopee'
-  | 'kabum'
-  | 'magazine-luiza'
-  | 'aliexpress'
-  | 'pichau'
-  | 'americanas'
-  | 'casas-bahia'
-  | 'ponto'
-  | 'extra'
-  | 'carrefour'
-  | 'leroy-merlin'
-  | 'outra'
+// Lojas que de fato leem preço e foto no ar (testado no Render em 11/12/2026).
+// As demais foram removidas porque bloqueiam a leitura automática (403 ou
+// CAPTCHA) a partir do servidor onde o site roda — ver README.
+export type StoreId = 'amazon' | 'americanas' | 'carrefour' | 'outra'
 
 export const STORE_LABELS: Record<StoreId, string> = {
   amazon: 'Amazon',
-  'mercado-livre': 'Mercado Livre',
-  shopee: 'Shopee',
-  kabum: 'KaBuM!',
-  'magazine-luiza': 'Magazine Luiza',
-  aliexpress: 'AliExpress',
-  pichau: 'Pichau',
   americanas: 'Americanas',
-  'casas-bahia': 'Casas Bahia',
-  ponto: 'Ponto',
-  extra: 'Extra',
   carrefour: 'Carrefour',
-  'leroy-merlin': 'Leroy Merlin',
   outra: 'Outra loja'
 }
 
-export const STORE_IDS: StoreId[] = [
-  'amazon',
-  'mercado-livre',
-  'shopee',
-  'kabum',
-  'magazine-luiza',
-  'aliexpress',
-  'pichau',
-  'americanas',
-  'casas-bahia',
-  'ponto',
-  'extra',
-  'carrefour',
-  'leroy-merlin',
-  'outra'
-]
+export const STORE_IDS: StoreId[] = ['amazon', 'americanas', 'carrefour', 'outra']
 
 // Categorias na linha do projeto: eletrônicos de consumo, peças e periféricos
 // de PC, consoles e jogos, casa inteligente, eletros de cozinha, áudio e gadgets.

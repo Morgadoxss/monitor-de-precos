@@ -38,8 +38,8 @@ function seedExamples(): Product[] {
   }[] = [
     {
       name: 'SSD Kingston A400 480GB (exemplo)',
-      store: 'kabum',
-      url: 'https://www.kabum.com.br/produto/85198/ssd-kingston-a400-480gb-sata-iii-2-5-leitura-500mb-s-gravacao-450mb-s-preto-sa400s37-480g',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B075BKXSCQ',
       targetPrice: 650,
       category: 'pc-gamer'
     },
@@ -58,38 +58,38 @@ function seedExamples(): Product[] {
       category: 'tv-video'
     },
     {
-      name: 'Notebook Lenovo IdeaPad 1 R3 7320U 4GB 256GB (exemplo)',
-      store: 'magazine-luiza',
-      url: 'https://www.magazineluiza.com.br/notebook-lenovo-ideapad-1-r3-7320u-4gb-256gb-ssd-linux-15-6-82x5s00600-cloud-grey/p/chag491531/in/leip/',
+      name: 'Notebook Lenovo IdeaPad 1 R5-7520U 8GB 256GB (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B0C2N6ZBF3',
       targetPrice: 2400,
       category: 'informatica'
     },
     {
-      name: 'Monitor Gamer LG 24" 144Hz (exemplo)',
-      store: 'shopee',
-      url: 'https://shopee.com.br/product/344381236/43985198558',
+      name: 'Monitor Gamer LG 24" 144Hz 24GN60R (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B0C2ZT6Y49',
       targetPrice: 450,
       category: 'pc-gamer'
     },
     {
-      name: 'Placa de vídeo Galax RTX 4060 1-Click OC 8GB (exemplo)',
-      store: 'pichau',
-      url: 'https://www.pichau.com.br/placa-de-video-galax-geforce-rtx-4060-1-click-oc-2x-8gb-gddr6-128-bit-46nsl8md8loc',
-      targetPrice: 2200,
+      name: 'Placa de vídeo MSI RTX 4060 Ventus 2X Black OC 8GB (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B0C7W8GZMJ',
+      targetPrice: 2800,
       category: 'pc-gamer'
     },
     {
       name: 'Smartphone Samsung Galaxy A36 5G 128GB (exemplo)',
-      store: 'mercado-livre',
-      url: 'https://produto.mercadolivre.com.br/MLB-61641045',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B0DYVQW78L',
       targetPrice: 1300,
       category: 'celulares'
     },
     {
-      name: 'Mouse Gamer ZIFRIEND M6 PAW3395 (exemplo)',
-      store: 'aliexpress',
-      url: 'https://www.aliexpress.com/item/1005006096146278.html',
-      targetPrice: 90,
+      name: 'Mouse Gamer Redragon Cobra Pro M711 Pro (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B0CWB2H58J',
+      targetPrice: 150,
       category: 'perifericos'
     },
     {
@@ -114,9 +114,9 @@ function seedExamples(): Product[] {
       category: 'cozinha'
     },
     {
-      name: 'Lavadora de Alta Pressão Electrolux Easywash 1600psi (exemplo)',
-      store: 'leroy-merlin',
-      url: 'https://www.leroymerlin.com.br/lavadora-de-alta-pressao-electrolux-1600psi-1400w-easywash-com-engate-rapido--qws1600--220v_1572416331',
+      name: 'Lavadora de Alta Pressão Electrolux EasyWash QWS1650 1650PSI (exemplo)',
+      store: 'americanas',
+      url: 'https://www.americanas.com.br/lavadora-de-alta-pressao-electrolux-1650psi-1400w-easywash-qws1650-y178429n8885j837/p',
       targetPrice: 380,
       category: 'casa-ferramentas'
     }
@@ -359,122 +359,12 @@ async function fetchPageData(url: string): Promise<FetchResult> {
   return { price, imageUrl, error: null }
 }
 
-function extractMlbId(url: string): string | null {
-  const m = url.match(/MLB-?(\d{6,})/i)
-  return m ? `MLB${m[1]}` : null
-}
-
-async function fetchMercadoLivrePrice(url: string): Promise<FetchResult> {
-  const id = extractMlbId(url)
-  if (id) {
-    try {
-      const ctrl = new AbortController()
-      const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS)
-      try {
-        const res = await fetch(`https://api.mercadolibre.com/items/${id}`, {
-          signal: ctrl.signal,
-          headers: { Accept: 'application/json' }
-        })
-        if (res.ok) {
-          const data = (await res.json()) as {
-            price?: number
-            thumbnail?: string
-            pictures?: { secure_url?: string }[]
-          }
-          let imageUrl: string | null = null
-          if (Array.isArray(data.pictures) && data.pictures[0]?.secure_url) {
-            imageUrl = data.pictures[0].secure_url
-          } else if (typeof data.thumbnail === 'string' && data.thumbnail) {
-            imageUrl = data.thumbnail.replace(/^http:\/\//i, 'https://')
-          }
-          if (typeof data.price === 'number' && data.price > 0) {
-            return { price: data.price, imageUrl, error: null }
-          }
-          return {
-            price: null,
-            imageUrl,
-            error: 'Anúncio encontrado, mas sem preço na API do Mercado Livre.'
-          }
-        }
-        if (res.status === 404) {
-          return { price: null, imageUrl: null, error: 'Anúncio não encontrado no Mercado Livre (pode ter sido removido).' }
-        }
-      } finally {
-        clearTimeout(timer)
-      }
-    } catch {
-      // fall through to page fetch
-    }
-  }
-  // Fallback: read the page itself
-  return fetchPageData(url)
-}
-
-function extractShopeeIds(url: string): { shopId: string; itemId: string } | null {
-  const m1 = url.match(/shopee\.com\.br\/product\/(\d+)\/(\d+)/i)
-  if (m1) return { shopId: m1[1], itemId: m1[2] }
-  const m2 = url.match(/shopee\.com\.br\/[^/]*-i\.(\d+)\.(\d+)/i)
-  if (m2) return { shopId: m2[1], itemId: m2[2] }
-  return null
-}
-
-async function fetchShopeePrice(url: string): Promise<FetchResult> {
-  const ids = extractShopeeIds(url)
-  if (ids) {
-    try {
-      const ctrl = new AbortController()
-      const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS)
-      try {
-        const res = await fetch(
-          `https://shopee.com.br/api/v4/item/get?itemid=${ids.itemId}&shopid=${ids.shopId}`,
-          {
-            signal: ctrl.signal,
-            headers: {
-              'User-Agent': UA,
-              Accept: 'application/json',
-              'Accept-Language': 'pt-BR,pt;q=0.9',
-              Referer: url
-            }
-          }
-        )
-        if (res.ok) {
-          const data = (await res.json()) as {
-            data?: {
-              price?: number
-              images?: string[]
-            }
-          }
-          const d = data?.data
-          if (d && typeof d.price === 'number' && d.price > 0) {
-            // A API da Shopee devolve o preço em centésimos de milhar (÷100000).
-            const price = d.price / 100000
-            let imageUrl: string | null = null
-            if (Array.isArray(d.images) && d.images.length > 0) {
-              imageUrl = `https://down-br.img.susercontent.com/file/${d.images[0]}`
-            }
-            return { price, imageUrl, error: null }
-          }
-        }
-      } finally {
-        clearTimeout(timer)
-      }
-    } catch {
-      // fall through to page fetch
-    }
-  }
-  // Fallback: a página da Shopee é só JavaScript e raramente traz o preço
-  // no HTML — na prática o resultado honesto é o erro abaixo.
-  return fetchPageData(url)
-}
-
 async function checkProduct(p: Product): Promise<Product> {
   const now = new Date().toISOString()
-  const result =
-    p.store === 'mercado-livre'
-      ? await fetchMercadoLivrePrice(p.url)
-      : p.store === 'shopee'
-        ? await fetchShopeePrice(p.url)
-        : await fetchPageData(p.url)
+  // Todas as lojas do site usam a leitura genérica da página (JSON-LD,
+  // meta tags e preço embutido). Mercado Livre e Shopee foram removidos em
+  // 11/12/2026 porque bloqueiam a leitura a partir do servidor no Render.
+  const result = await fetchPageData(p.url)
   p.lastCheckedAt = now
   // A foto é guardada na primeira vez que conseguimos ler a página — mesmo
   // que o preço não venha (a foto nunca some depois).

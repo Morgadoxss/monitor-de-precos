@@ -6,8 +6,18 @@ o histórico em gráfico e um alerta de **OFERTA!** quando o preço chega no val
 
 ## Lojas
 
-Amazon, Mercado Livre, Shopee, KaBuM!, Magazine Luiza, AliExpress, Pichau, Americanas,
-Casas Bahia, Ponto, Extra, Carrefour, Leroy Merlin e outras.
+Amazon, Americanas e Carrefour — só entram no site lojas que permitem a leitura
+automática de preço e foto a partir do servidor onde o site roda. Dá para adicionar
+produto de "Outra loja" também: o site tenta a leitura genérica e, se a loja
+bloquear, mostra o aviso e aceita o registro manual do preço.
+
+### Lojas removidas (11/12/2026)
+
+Mercado Livre, Shopee, KaBuM!, Magazine Luiza, AliExpress, Pichau, Casas Bahia,
+Ponto, Extra e Leroy Merlin foram tiradas do site porque bloqueiam a leitura de
+preço e foto a partir do servidor no Render (HTTP 403 ou CAPTCHA). A KaBuM! lia
+preço a partir de outra máquina, mas bloqueia o IP do Render — por isso também
+saiu: o que vale é o que funciona no ar.
 
 ## Categorias
 
@@ -35,39 +45,31 @@ inteligente, eletros de cozinha, áudio e gadgets.
 - **Preço manual:** se a loja bloquear a leitura automática, dá para registrar o preço
   na mão em cada produto.
 
-## Leitura de preços — teste ao vivo (11/12/2026, desta máquina)
+## Leitura de preços — teste ao vivo (11/12/2026, no Render)
 
-- **Mercado Livre:** usa a API pública oficial (`api.mercadolibre.com`) a partir do
-  código do anúncio (MLB...) no link; se a API falhar, tenta ler a página. É a leitura
-  mais confiável quando a API responde.
-- **Shopee:** tenta a API pública de item (`api/v4/item/get`) a partir do link do
-  produto; se falhar, tenta a página (que é só JavaScript e raramente traz o preço).
-- **Demais lojas:** o servidor baixa a página do produto e procura o preço em JSON-LD,
-  meta tags, `priceAmount` e `a-price-whole/fraction` (Amazon) e no texto da página.
+O servidor baixa a página do produto e procura o preço em JSON-LD, meta tags,
+`priceAmount` e `a-price-whole/fraction` (Amazon) e no texto da página. A foto vem
+de `og:image`, JSON-LD ou da galeria da loja.
 
-| Loja | Preço | Foto | Resultado do teste |
+| Loja | Preço | Foto | Resultado do teste no Render |
 |---|---|---|---|
-| KaBuM! | ✅ R$ 699,99 | ✅ | Lê JSON-LD + og:image |
 | Amazon | ✅ R$ 230,90 / R$ 4.599,00 / R$ 389,00 | ✅ | Lê `priceAmount` + galeria de imagens |
 | Americanas | ✅ R$ 3.665,55 / R$ 349,00 | ✅ | Lê JSON-LD + og:image (VTEX) |
-| Carrefour | ✅ R$ 2.399,00 (JSON-LD) | ✅ | Lê JSON-LD + imagem VTEX |
-| Magazine Luiza | ❌ bloqueado (403) | ❌ | A loja nega o acesso a este servidor |
-| Pichau | ❌ bloqueado (403) | ❌ | A loja nega o acesso a este servidor |
-| Mercado Livre | ❌ API 403 / página sem preço no HTML | ❌ | API bloqueada a partir deste IP (datacenter) — **precisa de teste no Render** |
-| Shopee | ❌ API 403 / página sem preço no HTML | ❌ | Página é só JavaScript; API negou — **precisa de teste no Render** |
-| AliExpress | ❌ página de bloqueio/CAPTCHA | ❌ | A loja devolve uma página de bloqueio (2,4 KB) |
-| Leroy Merlin | ❌ bloqueado (403) | ❌ | A loja nega o acesso a este servidor |
-| Casas Bahia | ❌ bloqueado (403) | ❌ | Mesma plataforma do Extra/Ponto; nega o acesso |
-| Ponto | ❌ bloqueado (403) | ❌ | Mesma plataforma do Extra/Casas Bahia; nega o acesso |
-| Extra | ❌ bloqueado (403) | ❌ | Testado no servidor: acesso negado |
+| Carrefour | ✅ R$ 887,02 | ✅ | Lê JSON-LD + imagem VTEX |
+
+Removidas após o teste no Render: Mercado Livre (API bloqueada e página sem preço
+no HTML), Shopee (CAPTCHA), KaBuM! (403 no Render), Magazine Luiza (403), Pichau
+(403), Leroy Merlin (403), Casas Bahia / Ponto / Extra (403) e AliExpress
+(CAPTCHA).
 
 ### Limitação honesta
 
 Lojas com proteção anti-robô podem bloquear a leitura a partir de um servidor na
-nuvem — o bloqueio depende do IP de onde o site está rodando, então uma loja bloqueada
-nesta máquina pode funcionar no Render (e vice-versa). Quando a leitura automática
-falha, o produto mostra **"não foi possível ler o preço agora"** com o motivo — o
-site nunca inventa um preço. Nesses casos, use o registro manual de preço.
+nuvem — o bloqueio depende do IP de onde o site está rodando. A KaBuM! é o exemplo:
+lia preço a partir da máquina de desenvolvimento, mas bloqueia o IP do Render, por
+isso foi removida. Quando a leitura automática falha, o produto mostra
+**"não foi possível ler o preço agora"** com o motivo — o site nunca inventa um
+preço. Nesses casos, use o registro manual de preço.
 
 ## Exemplos
 

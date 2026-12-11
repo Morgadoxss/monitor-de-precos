@@ -99,7 +99,7 @@ export default function App() {
   const [checkingId, setCheckingId] = useState<string | null>(null)
 
   const [name, setName] = useState('')
-  const [store, setStore] = useState<StoreId>('mercado-livre')
+  const [store, setStore] = useState<StoreId>('amazon')
   const [url, setUrl] = useState('')
   const [target, setTarget] = useState('')
   const [category, setCategory] = useState<CategoryId>('outros')
@@ -244,8 +244,8 @@ export default function App() {
             <h1 className="text-2xl font-bold text-slate-900">Monitor de Preços</h1>
             <p className="text-sm text-slate-500">
               Acompanhe eletrônicos, peças de PC, consoles, casa inteligente, eletros de cozinha,
-              áudio e gadgets — Amazon, Mercado Livre, Shopee, KaBuM!, Magazine Luiza, AliExpress,
-              Pichau, Americanas, Casas Bahia, Ponto, Extra, Carrefour, Leroy Merlin e mais.
+              áudio e gadgets — Amazon, Americanas e Carrefour, lojas que permitem a leitura
+              automática de preço e foto.
             </p>
           </div>
           <button
@@ -280,7 +280,7 @@ export default function App() {
               {deals.map((p) => (
                 <li key={p.id} className="text-sm text-green-900">
                   <strong>{p.name}</strong> — {formatBRL(currentPrice(p)!)} em{' '}
-                  {STORE_LABELS[p.store]} (meta: {formatBRL(p.targetPrice!)}){' '}
+                  {STORE_LABELS[p.store] ?? p.store} (meta: {formatBRL(p.targetPrice!)}){' '}
                   <a href={p.url} target="_blank" rel="noreferrer" className="font-semibold underline">
                     ver na loja
                   </a>
@@ -373,9 +373,9 @@ export default function App() {
             </div>
           </form>
           <p className="mt-3 text-xs text-slate-500">
-            Dica: use o link da página do produto, não da busca. Algumas lojas bloqueiam a leitura
-            automática — nesses casos o site mostra o aviso e você pode registrar o preço
-            manualmente.
+            Dica: use o link da página do produto, não da busca. Só entram no site lojas que
+            permitem a leitura automática de preço e foto. Se a leitura falhar, o site mostra o
+            aviso e você pode registrar o preço manualmente.
           </p>
         </section>
 
@@ -458,7 +458,7 @@ export default function App() {
                       <div>
                         <h3 className="font-bold text-slate-900">{p.name}</h3>
                         <p className="text-xs text-slate-500">
-                          {STORE_LABELS[p.store]} · {CATEGORY_LABELS[p.category || 'outros']}
+                          {STORE_LABELS[p.store] ?? p.store} · {CATEGORY_LABELS[p.category || 'outros']}
                           {p.example ? ' · Exemplo' : ''}
                         </p>
                       </div>
@@ -559,10 +559,9 @@ export default function App() {
         </section>
 
         <footer className="mt-8 border-t border-slate-200 pt-4 text-xs text-slate-500">
-          O Monitor de Preços verifica os preços nas lojas e mostra os alertas aqui no site. Algumas
-          lojas bloqueiam a leitura automática — quando isso acontece, o site avisa e você pode
-          registrar o preço manualmente. Preços exibidos são os informados pelas lojas no momento da
-          verificação.
+          O Monitor de Preços verifica os preços nas lojas e mostra os alertas aqui no site. Se a
+          leitura automática falhar, o site avisa e você pode registrar o preço manualmente.
+          Preços exibidos são os informados pelas lojas no momento da verificação.
         </footer>
       </main>
     </div>
