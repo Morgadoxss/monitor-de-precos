@@ -714,11 +714,11 @@ function searchErrorMessage(e: unknown): string {
   return 'Não consegui buscar nessa loja agora.'
 }
 
-function parseAmazonSearch(html: string, out: SearchResult[] = []): SearchResult[] {
+function parseAmazonSearch(html: string, out: SearchResult[] = [], limit = 30): SearchResult[] {
   const seen = new Set<string>(out.map((r) => r.url))
   const blocks = html.split('data-component-type="s-search-result"')
   for (const block of blocks.slice(1)) {
-    if (out.length >= 20) break
+    if (out.length >= limit) break
     const asinMatch = block.match(/data-asin="([A-Z0-9]{10})"/)
     if (!asinMatch) continue
     const asin = asinMatch[1]
@@ -766,7 +766,7 @@ function parseVtexProducts(data: unknown, baseUrl: string): SearchResult[] {
   const products = (data as { products?: unknown })?.products
   if (!Array.isArray(products)) return out
   for (const raw of products) {
-    if (out.length >= 20) break
+    if (out.length >= 30) break
     const p = raw as VtexProduct
     if (typeof p.productName !== 'string' || !p.productName.trim()) continue
     const priceRaw = p.priceRange?.sellingPrice?.lowPrice
@@ -819,18 +819,23 @@ async function searchAmazon(query: string): Promise<StoreSearchOutcome> {
         return { results: [], error: 'A loja pediu verificação de robô (CAPTCHA).' }
       }
       // A primeira página da busca traz ~16 resultados — se vieram menos
-      // de 20, completa com a página 2 (sem deduzir nada: os links já
-      // lidos são ignorados pelo parse).
-      if (results.length < 20) {
+      // de 30, completa com as páginas 2 e 3 (sem duplicar: os links já
+      // lidos são ignorados pelo parse). Cada página extra é uma requisição
+      // a mais, então só pede a próxima se ainda faltar resultado — e se a
+      // loja limitar (503/429), para por aí sem insistir.
+      for (let page = 2; page <= 3 && results.length < 30; page++) {
         try {
-          const page2 = await fetchText(
-            `https://www.amazon.com.br/s?k=${encodeURIComponent(query)}&page=2`
+          const next = await fetchText(
+            `https://www.amazon.com.br/s?k=${encodeURIComponent(query)}&page=${page}`
           )
-          if (page2.status === 200) {
-            parseAmazonSearch(page2.text, results)
+          if (next.status === 200) {
+            parseAmazonSearch(next.text, results)
+          } else {
+            break
           }
         } catch {
-          // página 2 não veio — fica só com o que a página 1 trouxe
+          // página extra não veio — fica só com o que já foi lido
+          break
         }
       }
       return { results, error: null }
@@ -859,7 +864,7 @@ async function searchVtexIntelligent(
     const q = store === 'americanas' ? query.trim().replace(/\s+/g, '-') : query.trim()
     const url = `${baseUrl}/api/io/_v/api/intelligent-search/product_search/?query=${encodeURIComponent(
       q
-    )}&page=1&pageSize=20`
+    )}&page=1&pageSize=30`
     const data = await fetchJson(url)
     const results = parseVtexProducts(data, baseUrl).map((r) => ({ ...r, store }))
     return { results, error: null }
@@ -878,13 +883,13 @@ async function searchAmericanas(query: string): Promise<StoreSearchOutcome> {
   try {
     const url = `${AMERICANAS_BASE}/api/catalog_system/pub/products/search?ft=${encodeURIComponent(
       query
-    )}&_from=0&_to=19`
+    )}&_from=0&_to=29`
     const data = await fetchJson(url, `${AMERICANAS_BASE}/s?q=${encodeURIComponent(query)}`)
     if (!Array.isArray(data)) return { results: [], error: null }
     const out: SearchResult[] = []
     const seen = new Set<string>()
     for (const raw of data) {
-      if (out.length >= 20) break
+      if (out.length >= 30) break
       const p = raw as VtexProduct
       if (typeof p.productName !== 'string' || !p.productName.trim()) continue
       const sellers = p.items?.[0]?.sellers ?? []

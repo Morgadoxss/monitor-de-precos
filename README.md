@@ -9,18 +9,18 @@ quando o preço chega no valor-alvo.
 ## Busca (estilo Buscapé)
 
 A barra de busca fica no topo do site. O servidor procura o termo na Amazon,
-Americanas e Carrefour em paralelo e devolve até **20 resultados por loja**
-(até 60 no total), unificados e ordenados pelo menor preço — o mais barato ganha
+Americanas e Carrefour em paralelo e devolve até **30 resultados por loja**
+(até 90 no total), unificados e ordenados pelo menor preço — o mais barato ganha
 o selo **Menor preço**. Cada resultado tem foto, loja, preço e o botão
 **Monitorar** (entra para o monitoramento em 1 toque, com preço e foto já
 preenchidos). Se uma loja bloquear a busca, a seção dela avisa honestamente —
 o site nunca inventa resultados.
 
 - **Amazon:** lê a página de busca (`/s?k=...`) — título, foto e preço de cada
-  resultado (`a-price`/`a-offscreen`); se a primeira página trouxer menos de 20
-  resultados, completa com a página 2.
+  resultado (`a-price`/`a-offscreen`); se as primeiras páginas trouxerem menos
+  de 30 resultados, completa com as páginas 2 e 3.
 - **Americanas e Carrefour:** usam a API de busca inteligente da VTEX
-  (`intelligent-search`, `pageSize=20`), com fallback da Americanas para a API
+  (`intelligent-search`, `pageSize=30`), com fallback da Americanas para a API
   de catálogo quando a busca inteligente devolve zero resultados.
 
 Cada produto monitorado também tem o botão **Ver em outras lojas**, que busca o
@@ -43,7 +43,11 @@ saiu: o que vale é o que funciona no ar. Casas Bahia, Ponto, Extra e Magazine
 Luiza também foram testadas para a **busca** em 11/12/2026 (API de busca
 inteligente da VTEX e página de busca da Magazine Luiza) e bloquearam do mesmo
 jeito (403 / conexão recusada) — por isso a busca cobre só Amazon, Americanas e
-Carrefour.
+Carrefour. Submarino, Shoptime e Mercado Livre também foram testados para a
+**busca** em 11/12/2026 e ficaram de fora: o Submarino não responde a partir do
+servidor (domínio inalcançável), o Shoptime hoje redireciona para a Americanas
+(a marca foi incorporada) e a API de busca do Mercado Livre devolve 403 — já
+tinha sido confirmada bloqueada também a partir do Render.
 
 ## Categorias
 
