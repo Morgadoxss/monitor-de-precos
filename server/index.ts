@@ -83,6 +83,19 @@ const FETCH_TIMEOUT_MS = 15000
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
 
+// Tentativas quando a loja limita as consultas (503/429): a Amazon faz
+// isso quando o IP pede muitas páginas seguidas — o limite costuma ser
+// temporário, então espera e tenta de novo antes de desistir.
+// Verificação avulsa ("Verificar este"): até 3 tentativas (10s, 30s).
+// Lotes ("Verificar preços agora" e boot): esperas menores para o lote
+// não demorar minutos.
+const PRICE_CHECK_RETRY_DELAYS_MS = [10_000, 30_000]
+const BATCH_RETRY_DELAYS_MS = [5_000, 15_000]
+// Espaçamento entre verificações: depois de um produto da Amazon, espera
+// antes do próximo — a loja vê um fio, não uma enxurrada. As outras lojas
+// (Americanas/Carrefour, APIs VTEX) aguentam o ritmo.
+const AMAZON_GAP_MS = 4000
+
 async function fetchText(url: string): Promise<{ status: number; text: string }> {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS)
@@ -266,45 +279,58 @@ interface FetchResult {
   error: string | null
 }
 
-async function fetchPageData(url: string): Promise<FetchResult> {
-  let status = 0
-  let text = ''
-  try {
-    const r = await fetchText(url)
-    status = r.status
-    text = r.text
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : 'erro de rede'
-    if (msg.toLowerCase().includes('abort')) {
-      return { price: null, imageUrl: null, error: 'A loja demorou demais para responder (tempo esgotado).' }
+async function fetchPageData(
+  url: string,
+  retryDelays: number[] = PRICE_CHECK_RETRY_DELAYS_MS
+): Promise<FetchResult> {
+  for (let attempt = 0; ; attempt++) {
+    let status = 0
+    let text = ''
+    try {
+      const r = await fetchText(url)
+      status = r.status
+      text = r.text
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'erro de rede'
+      if (msg.toLowerCase().includes('abort')) {
+        return { price: null, imageUrl: null, error: 'A loja demorou demais para responder (tempo esgotado).' }
+      }
+      return { price: null, imageUrl: null, error: `Não consegui acessar a página da loja (${msg}).` }
     }
-    return { price: null, imageUrl: null, error: `Não consegui acessar a página da loja (${msg}).` }
-  }
-  if (status === 403 || status === 401) {
-    return { price: null, imageUrl: null, error: 'A loja bloqueou a leitura automática (acesso negado).' }
-  }
-  if (status === 404) {
-    return { price: null, imageUrl: null, error: 'Página do produto não encontrada (404).' }
-  }
-  if (status === 429) {
-    return { price: null, imageUrl: null, error: 'A loja limitou as consultas (muitas requisições). Tente mais tarde.' }
-  }
-  if (status >= 400) {
-    return { price: null, imageUrl: null, error: `A loja respondeu com erro HTTP ${status}.` }
-  }
-  if (/captcha/i.test(text) && !/price/i.test(text.slice(0, 20000))) {
-    return { price: null, imageUrl: null, error: 'A loja pediu verificação de robô (CAPTCHA).' }
-  }
-  const price = extractPriceFromHtml(text, url)
-  const imageUrl = extractImageFromHtml(text)
-  if (price === null) {
-    return {
-      price: null,
-      imageUrl,
-      error: 'Não consegui encontrar o preço na página (a loja pode ter mudado o layout).'
+    // 503/429: a loja limitou as consultas (a Amazon faz isso quando o IP
+    // pede muitas páginas seguidas). Espera e tenta de novo — se ainda
+    // falhar depois de todas as tentativas, cai no erro honesto abaixo,
+    // sem inventar preço.
+    if ((status === 503 || status === 429) && attempt < retryDelays.length) {
+      await new Promise((r) => setTimeout(r, retryDelays[attempt]))
+      continue
     }
+    if (status === 403 || status === 401) {
+      return { price: null, imageUrl: null, error: 'A loja bloqueou a leitura automática (acesso negado).' }
+    }
+    if (status === 404) {
+      return { price: null, imageUrl: null, error: 'Página do produto não encontrada (404).' }
+    }
+    if (status === 429) {
+      return { price: null, imageUrl: null, error: 'A loja limitou as consultas (muitas requisições). Tente mais tarde.' }
+    }
+    if (status >= 400) {
+      return { price: null, imageUrl: null, error: `A loja respondeu com erro HTTP ${status}.` }
+    }
+    if (/captcha/i.test(text) && !/price/i.test(text.slice(0, 20000))) {
+      return { price: null, imageUrl: null, error: 'A loja pediu verificação de robô (CAPTCHA).' }
+    }
+    const price = extractPriceFromHtml(text, url)
+    const imageUrl = extractImageFromHtml(text)
+    if (price === null) {
+      return {
+        price: null,
+        imageUrl,
+        error: 'Não consegui encontrar o preço na página (a loja pode ter mudado o layout).'
+      }
+    }
+    return { price, imageUrl, error: null }
   }
-  return { price, imageUrl, error: null }
 }
 
 async function fetchJson(url: string, referer?: string): Promise<unknown> {
@@ -566,12 +592,15 @@ async function searchCarrefour(query: string): Promise<StoreSearchOutcome> {
   return searchVtexIntelligent(CARREFOUR_BASE, 'carrefour', query)
 }
 
-async function checkProduct(p: Product): Promise<Product> {
+async function checkProduct(
+  p: Product,
+  retryDelays: number[] = PRICE_CHECK_RETRY_DELAYS_MS
+): Promise<Product> {
   const now = new Date().toISOString()
   // Todas as lojas do site usam a leitura genérica da página (JSON-LD,
   // meta tags e preço embutido). Mercado Livre e Shopee foram removidos em
   // 11/12/2026 porque bloqueiam a leitura a partir do servidor no Render.
-  const result = await fetchPageData(p.url)
+  const result = await fetchPageData(p.url, retryDelays)
   p.lastCheckedAt = now
   // A foto é guardada na primeira vez que conseguimos ler a página — mesmo
   // que o preço não venha (a foto nunca some depois).
@@ -588,12 +617,24 @@ async function checkProduct(p: Product): Promise<Product> {
   return p
 }
 
-async function checkList(list: Product[]): Promise<void> {
-  for (const p of list) {
+async function checkList(
+  list: Product[],
+  retryDelays: number[] = BATCH_RETRY_DELAYS_MS
+): Promise<void> {
+  for (let i = 0; i < list.length; i++) {
+    const p = list[i]
     try {
-      await checkProduct(p)
+      await checkProduct(p, retryDelays)
     } catch {
       // um produto com erro não pode travar os outros
+    }
+    // Espaçamento: a Amazon limita quando o IP pede muitas páginas
+    // seguidas — depois de um produto da Amazon, espera antes do próximo
+    // para a loja ver um fio, não uma enxurrada. As outras lojas aguentam
+    // o ritmo, então só a Amazon tem essa pausa maior. O lote de 50
+    // continua rápido porque produtos da Amazon são minoria no catálogo.
+    if (i < list.length - 1 && p.store === 'amazon') {
+      await new Promise((r) => setTimeout(r, AMAZON_GAP_MS))
     }
   }
   saveStore(store)
