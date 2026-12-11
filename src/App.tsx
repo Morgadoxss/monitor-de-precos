@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Product,
   StoreId,
@@ -127,6 +127,25 @@ export default function App() {
   useEffect(() => {
     refresh()
   }, [])
+
+  // Enquanto algum produto ainda não tem preço nem foto (verificação
+  // automática do servidor ainda rodando), atualiza a lista sozinha a cada
+  // 8 s por até ~3 min — assim o preço e a foto aparecem sem precisar
+  // recarregar a página.
+  const pollCount = useRef(0)
+  const hasUnchecked = products.some((p) => p.history.length === 0)
+  useEffect(() => {
+    if (loading || !hasUnchecked || pollCount.current >= 22) return
+    const t = setInterval(() => {
+      pollCount.current += 1
+      if (pollCount.current > 22) {
+        clearInterval(t)
+        return
+      }
+      refresh()
+    }, 8000)
+    return () => clearInterval(t)
+  }, [loading, hasUnchecked])
 
   const deals = useMemo(() => products.filter(isDeal), [products])
 
@@ -479,7 +498,11 @@ export default function App() {
 
                     <div className="mt-3 flex items-end gap-2">
                       <span className="text-2xl font-bold text-slate-900">
-                        {cur !== null ? formatBRL(cur) : 'Preço não lido ainda'}
+                        {cur !== null
+                          ? formatBRL(cur)
+                          : p.lastError
+                            ? 'Preço não lido ainda'
+                            : 'Buscando preço e foto…'}
                       </span>
                       {disc !== null && (
                         <span className="mb-1 rounded bg-green-100 px-1.5 py-0.5 text-xs font-bold text-green-700">

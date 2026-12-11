@@ -58,18 +58,18 @@ function seedExamples(): Product[] {
       category: 'tv-video'
     },
     {
-      name: 'Notebook Lenovo IdeaPad 1 R5-7520U 8GB 256GB (exemplo)',
+      name: 'Notebook Acer Aspire 16 Core Ultra 5 16GB 1TB (exemplo)',
       store: 'amazon',
-      url: 'https://www.amazon.com.br/dp/B0C2N6ZBF3',
-      targetPrice: 2400,
+      url: 'https://www.amazon.com.br/dp/B08293MH76',
+      targetPrice: 3200,
       category: 'informatica'
     },
     {
-      name: 'Monitor Gamer LG 24" 144Hz 24GN60R (exemplo)',
-      store: 'amazon',
-      url: 'https://www.amazon.com.br/dp/B0C2ZT6Y49',
-      targetPrice: 450,
-      category: 'pc-gamer'
+      name: 'Monitor Gamer Samsung Odyssey G30 24" (exemplo)',
+      store: 'americanas',
+      url: 'https://www.americanas.com.br/monitor-gamer-samsung-odyssey-g30-24-ls24bg300elmzd-7511840486/p',
+      targetPrice: 1100,
+      category: 'monitores'
     },
     {
       name: 'Placa de vídeo MSI RTX 4060 Ventus 2X Black OC 8GB (exemplo)',
@@ -119,6 +119,279 @@ function seedExamples(): Product[] {
       url: 'https://www.americanas.com.br/lavadora-de-alta-pressao-electrolux-1650psi-1400w-easywash-qws1650-y178429n8885j837/p',
       targetPrice: 380,
       category: 'casa-ferramentas'
+    },
+    {
+      name: 'Smart TV LG 50" 4K UHD 50UQ7950 (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B0BS6Z2P4G',
+      targetPrice: 1900,
+      category: 'tv-video'
+    },
+    {
+      name: 'Smart TV AOC 50" Roku 4K 50U6125 (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B0C2QG3ZNN',
+      targetPrice: 1700,
+      category: 'tv-video'
+    },
+    {
+      name: 'Smart TV Philco 49" UHD 4K Roku P49CRA (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B07YQGD9MG',
+      targetPrice: 1600,
+      category: 'tv-video'
+    },
+    {
+      name: 'Smart TV TCL 55" QLED C635 4K (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B0BQJNGHHC',
+      targetPrice: 2400,
+      category: 'tv-video'
+    },
+    {
+      name: 'Smart TV LG 43" Full HD 43LR6700 (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B0D3J6CQNB',
+      targetPrice: 1400,
+      category: 'tv-video'
+    },
+    {
+      name: 'Teclado Mecânico Gamer Redragon Mitra RGB (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B0789XC815',
+      targetPrice: 200,
+      category: 'perifericos'
+    },
+    {
+      name: 'Teclado Gamer HyperX Alloy Core RGB ABNT2 (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B07TV9B7Z3',
+      targetPrice: 250,
+      category: 'perifericos'
+    },
+    {
+      name: 'Teclado Logitech K120 com fio (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B00DH8A9IK',
+      targetPrice: 80,
+      category: 'perifericos'
+    },
+    {
+      name: 'Mouse sem fio Logitech M185 (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B004YAVF8I',
+      targetPrice: 60,
+      category: 'perifericos'
+    },
+    {
+      name: 'Mouse sem fio Logitech M170 (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B074L9L5KZ',
+      targetPrice: 55,
+      category: 'perifericos'
+    },
+    {
+      name: 'Mouse Gamer Logitech G502 HERO (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B07JM7DR7K',
+      targetPrice: 250,
+      category: 'perifericos'
+    },
+    {
+      name: 'Console Xbox Series X (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B088GHBH92',
+      targetPrice: 5200,
+      category: 'console'
+    },
+    {
+      name: 'Controle sem fio Xbox Carbon Black (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B08DF248LD',
+      targetPrice: 350,
+      category: 'console'
+    },
+    {
+      name: 'Console Nintendo Switch OLED Branco (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B098RKWHHZ',
+      targetPrice: 2200,
+      category: 'console'
+    },
+    {
+      name: 'Controle DualSense PS5 (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B088GNW267',
+      targetPrice: 350,
+      category: 'console'
+    },
+    {
+      name: 'Placa de vídeo MSI RTX 5060 Shadow 2X OC 8GB (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B09729YMPT',
+      targetPrice: 3200,
+      category: 'pc-gamer'
+    },
+    {
+      name: 'Processador AMD Ryzen 5 5600X (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B08166SLDF',
+      targetPrice: 800,
+      category: 'processadores'
+    },
+    {
+      name: 'Processador AMD Ryzen 7 5700X (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B09VCHQHZ6',
+      targetPrice: 1000,
+      category: 'processadores'
+    },
+    {
+      name: 'Processador AMD Ryzen 3 3200G (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B07STGHZK8',
+      targetPrice: 400,
+      category: 'processadores'
+    },
+    {
+      name: 'Placa-mãe ASUS PRIME B550M-K ARGB AM4 (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B07ML1X93G',
+      targetPrice: 550,
+      category: 'placas-mae'
+    },
+    {
+      name: 'Placa-mãe Gigabyte B650M H AM5 (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B083RVGW2G',
+      targetPrice: 700,
+      category: 'placas-mae'
+    },
+    {
+      name: 'Memória RAM Rise Mode Diamond 16GB DDR4 3200MHz (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B01B95BDRS',
+      targetPrice: 250,
+      category: 'memoria'
+    },
+    {
+      name: 'SSD Kingston A400 960GB (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B079XC5PVV',
+      targetPrice: 400,
+      category: 'armazenamento'
+    },
+    {
+      name: 'Fonte Gamemax GP650 650W 80 Plus Bronze (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B01MTDJ6VP',
+      targetPrice: 300,
+      category: 'fontes'
+    },
+    {
+      name: 'Gabinete Gamer Cougar Archon 2 Mesh RGB (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B09P4TZYZQ',
+      targetPrice: 400,
+      category: 'pc-gamer'
+    },
+    {
+      name: 'Kit 3 Ventoinhas Rise Mode 120mm RGB (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B01B95BD0K',
+      targetPrice: 120,
+      category: 'pc-gamer'
+    },
+    {
+      name: 'Monitor Gamer Samsung Odyssey 27" FHD 165Hz (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B0B9PHQWPH',
+      targetPrice: 750,
+      category: 'monitores'
+    },
+    {
+      name: 'Fone Bluetooth JBL Tune 500BT (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B07HGG85HL',
+      targetPrice: 180,
+      category: 'audio'
+    },
+    {
+      name: 'Microfone Gamer HyperX QuadCast (exemplo)',
+      store: 'americanas',
+      url: 'https://www.americanas.com.br/microfone-gamer-profissional-hyperx-quadcast-8411162/p',
+      targetPrice: 700,
+      category: 'audio'
+    },
+    {
+      name: 'Webcam Logitech C270 HD (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B003PAOAWG',
+      targetPrice: 150,
+      category: 'informatica'
+    },
+    {
+      name: 'Notebook Acer Aspire 5 Ryzen 5 5500U 8GB 256GB (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B082Y9DXG4',
+      targetPrice: 2600,
+      category: 'informatica'
+    },
+    {
+      name: 'Smartphone Motorola Moto G84 5G 256GB (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B0CGVYYF4K',
+      targetPrice: 1100,
+      category: 'celulares'
+    },
+    {
+      name: 'Liquidificador Mondial Turbo L-900 FB 900W (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B07C91RQZ4',
+      targetPrice: 150,
+      category: 'cozinha'
+    },
+    {
+      name: 'Cafeteira Elétrica Mondial Dolce Arome C-32 (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B07FZ8Q2VB',
+      targetPrice: 120,
+      category: 'cozinha'
+    },
+    {
+      name: 'Panela de Pressão Elétrica Philips Walita Daily (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B01I78MAHW',
+      targetPrice: 350,
+      category: 'cozinha'
+    },
+    {
+      name: 'Echo Show 5 (nova geração) com Alexa (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B09B2TSNNN',
+      targetPrice: 450,
+      category: 'casa-inteligente'
+    },
+    {
+      name: 'Lâmpada Inteligente Positivo Casa Inteligente Wi-Fi (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B082FTRR76',
+      targetPrice: 60,
+      category: 'casa-inteligente'
+    },
+    {
+      name: 'Microsoft 365 Family com Copilot 12 meses (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B0F94JN228',
+      targetPrice: 400,
+      category: 'software'
+    },
+    {
+      name: 'Grand Theft Auto V - PlayStation 5 (exemplo)',
+      store: 'amazon',
+      url: 'https://www.amazon.com.br/dp/B09WZ4ZH5Z',
+      targetPrice: 150,
+      category: 'software'
     }
   ]
   return defs.map((d, i) => ({
@@ -216,7 +489,7 @@ function jsonLdBlocks(html: string): unknown[] {
   return out
 }
 
-function extractPriceFromHtml(html: string): number | null {
+function extractPriceFromHtml(html: string, url: string): number | null {
   // 1) JSON-LD offers.price
   for (const item of jsonLdBlocks(html)) {
     const offers = (item as { offers?: unknown })?.offers
@@ -248,7 +521,37 @@ function extractPriceFromHtml(html: string): number | null {
     const p = parseBRL(amount[1])
     if (p !== null) return p
   }
-  // 4) Amazon: preço dividido em whole + fraction
+  // Na Amazon, os passos genéricos abaixo só valem dentro da região da caixa
+  // de compra (marcador corePrice). O primeiro a-price-whole ou o primeiro
+  // "R$" da página pode ser de um carrossel ("quem viu também comprou") e não
+  // do produto — já aconteceu com o Xbox Series S, que leu R$ 389,00 de outro
+  // produto do carrossel enquanto o preço do console nem estava no HTML.
+  if (/amazon\./i.test(url)) {
+    const coreIdx = html.indexOf('corePrice')
+    if (coreIdx === -1) return null
+    const region = html.slice(coreIdx, coreIdx + 60000)
+    // 4) Amazon: preço dividido em whole + fraction
+    const whole = region.match(/a-price-whole[^>]*>\s*([\d.]+)/i)
+    if (whole) {
+      const frac = region.match(/a-price-fraction[^>]*>\s*(\d{2})/i)
+      const p = parseBRL(`${whole[1]},${frac ? frac[1] : '00'}`)
+      if (p !== null) return p
+    }
+    // 5) common "price": 1234.56 patterns in embedded JSON
+    const jsonPrice = region.match(/"price"\s*:\s*"?([\d]+[.,][\d]{2})"?/i)
+    if (jsonPrice) {
+      const p = parseBRL(jsonPrice[1])
+      if (p !== null) return p
+    }
+    // 6) R$ 1.234,56 visible in the page
+    const brl = region.match(/R\$\s*([\d]{1,3}(?:\.[\d]{3})*,[\d]{2})/)
+    if (brl) {
+      const p = parseBRL(brl[1])
+      if (p !== null) return p
+    }
+    return null
+  }
+  // 4) preço dividido em whole + fraction (lojas não-Amazon)
   const whole = html.match(/a-price-whole[^>]*>\s*([\d.]+)/i)
   if (whole) {
     const frac = html.match(/a-price-fraction[^>]*>\s*(\d{2})/i)
@@ -347,7 +650,7 @@ async function fetchPageData(url: string): Promise<FetchResult> {
   if (/captcha/i.test(text) && !/price/i.test(text.slice(0, 20000))) {
     return { price: null, imageUrl: null, error: 'A loja pediu verificação de robô (CAPTCHA).' }
   }
-  const price = extractPriceFromHtml(text)
+  const price = extractPriceFromHtml(text, url)
   const imageUrl = extractImageFromHtml(text)
   if (price === null) {
     return {

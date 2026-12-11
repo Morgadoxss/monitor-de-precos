@@ -18,6 +18,7 @@ export type CategoryId =
   | 'pc-gamer'
   | 'audio'
   | 'tv-video'
+  | 'monitores'
   | 'informatica'
   | 'perifericos'
   | 'celulares'
@@ -25,12 +26,19 @@ export type CategoryId =
   | 'casa-inteligente'
   | 'cozinha'
   | 'casa-ferramentas'
+  | 'processadores'
+  | 'placas-mae'
+  | 'memoria'
+  | 'armazenamento'
+  | 'fontes'
+  | 'software'
   | 'outros'
 
 export const CATEGORY_LABELS: Record<CategoryId, string> = {
   'pc-gamer': 'PC Gamer',
   audio: 'Áudio',
   'tv-video': 'TV e Vídeo',
+  monitores: 'Monitores',
   informatica: 'Informática',
   perifericos: 'Periféricos',
   celulares: 'Celulares',
@@ -38,6 +46,12 @@ export const CATEGORY_LABELS: Record<CategoryId, string> = {
   'casa-inteligente': 'Casa Inteligente',
   cozinha: 'Cozinha',
   'casa-ferramentas': 'Casa e Ferramentas',
+  processadores: 'Processadores',
+  'placas-mae': 'Placas-mãe',
+  memoria: 'Memória RAM',
+  armazenamento: 'Armazenamento',
+  fontes: 'Fontes',
+  software: 'Software e Jogos',
   outros: 'Outros'
 }
 
@@ -45,6 +59,7 @@ export const CATEGORY_IDS: CategoryId[] = [
   'pc-gamer',
   'audio',
   'tv-video',
+  'monitores',
   'informatica',
   'perifericos',
   'celulares',
@@ -52,6 +67,12 @@ export const CATEGORY_IDS: CategoryId[] = [
   'casa-inteligente',
   'cozinha',
   'casa-ferramentas',
+  'processadores',
+  'placas-mae',
+  'memoria',
+  'armazenamento',
+  'fontes',
+  'software',
   'outros'
 ]
 

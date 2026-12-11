@@ -21,11 +21,13 @@ saiu: o que vale é o que funciona no ar.
 
 ## Categorias
 
-Cada produto tem uma categoria — PC Gamer, Áudio, TV e Vídeo, Informática, Periféricos,
-Celulares, Console, Casa Inteligente, Cozinha, Casa e Ferramentas, Outros — e o
-dashboard tem filtro por categoria para achar rápido o que você quer monitorar. A linha
-do projeto é: eletrônicos de consumo, peças e periféricos de PC, consoles e jogos, casa
-inteligente, eletros de cozinha, áudio e gadgets.
+Cada produto tem uma categoria — PC Gamer, Áudio, TV e Vídeo, Monitores,
+Informática, Periféricos, Celulares, Console, Casa Inteligente, Cozinha, Casa e
+Ferramentas, Processadores, Placas-mãe, Memória RAM, Armazenamento, Fontes,
+Software e Jogos, Outros — e o dashboard tem filtro por categoria para achar
+rápido o que você quer monitorar. A linha do projeto é: eletrônicos de consumo,
+peças e periféricos de PC, consoles e jogos, casa inteligente, eletros de
+cozinha, áudio e gadgets.
 
 ## Como funciona
 
@@ -71,12 +73,25 @@ isso foi removida. Quando a leitura automática falha, o produto mostra
 **"não foi possível ler o preço agora"** com o motivo — o site nunca inventa um
 preço. Nesses casos, use o registro manual de preço.
 
+Atenção: na Amazon, o preço da caixa de compra nem sempre vem no HTML estático —
+em alguns produtos ele só aparece via JavaScript. Nesses casos o site mostra o
+aviso honesto em vez de pegar o preço de outro produto do carrossel ("quem viu
+também comprou"): a leitura da Amazon só vale o preço que está na região da caixa
+de compra ou no JSON estruturado da página. Por isso alguns produtos foram
+trocados no catálogo de exemplos por outros equivalentes que leem de verdade
+(11/12/2026).
+
 ## Exemplos
 
-O site nasce com 12 produtos de exemplo (eletrônicos, PC gamer, console, casa
-inteligente, cozinha e ferramentas), todos com link real da página do produto e
+O site nasce com 51 produtos de exemplo na linha do projeto — 6 TVs, 5 consoles,
+3 processadores, 2 placas-mãe, 3 teclados, 3 mouses, 2 placas de vídeo, 2
+monitores, memória RAM, armazenamento, fonte, gabinete, ventoinhas, notebooks,
+smartphones, headsets, fones Bluetooth, microfone, webcam, eletros de cozinha,
+casa inteligente e software/jogos — todos com link real da página do produto e
 marcados como exemplo. Os preços só aparecem depois da primeira verificação
-automática — nenhum preço de exemplo é inventado.
+automática — nenhum preço de exemplo é inventado. Enquanto um produto ainda não
+tem preço nem foto, o card mostra "Buscando preço e foto…" e a página se atualiza
+sozinha até a verificação terminar.
 
 ## Rodar localmente
 
