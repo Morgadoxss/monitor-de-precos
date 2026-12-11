@@ -91,7 +91,7 @@ function ProductImage({ src, name }: { src?: string | null; name: string }) {
   const [failed, setFailed] = useState(false)
   if (!src || failed) {
     return (
-      <div className="flex h-44 w-full items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-400 dark:text-slate-500">
+      <div className="flex h-32 w-full items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-400 dark:text-slate-500">
         Sem foto disponível
       </div>
     )
@@ -103,7 +103,7 @@ function ProductImage({ src, name }: { src?: string | null; name: string }) {
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className="h-44 w-full rounded-xl bg-white object-contain p-2"
+      className="h-32 w-full rounded-xl bg-slate-100 dark:bg-slate-800 object-contain p-2"
     />
   )
 }
@@ -156,6 +156,11 @@ export default function App() {
   const [searchStores, setSearchStores] = useState<SearchStoreStatus[]>([])
   const [searchedQuery, setSearchedQuery] = useState<string | null>(null)
   const [compareFor, setCompareFor] = useState<string | null>(null)
+
+  // Ordenação dos resultados da busca: relevância (a ordem do servidor —
+  // modelo exato primeiro, depois menor preço), menor ou maior preço.
+  type SearchSort = 'relevancia' | 'menor-preco' | 'maior-preco'
+  const [searchSort, setSearchSort] = useState<SearchSort>('relevancia')
   const [monitoringUrl, setMonitoringUrl] = useState<string | null>(null)
   const searchRef = useRef<HTMLDivElement>(null)
   const storeChipsRef = useRef<HTMLDivElement>(null)
@@ -410,6 +415,23 @@ export default function App() {
     .filter((p): p is number => p !== null)
   const cheapestPrice = priced.length > 0 ? Math.min(...priced) : null
 
+  // Total de resultados da busca (contagens por loja, incluindo o catálogo).
+  const totalSearchCount = searchStores.reduce((acc, s) => acc + (s.ok ? s.count : 0), 0)
+
+  // Ordenação dos resultados aplicada no navegador: não muda a ordem que o
+  // servidor devolve nem os filtros — só reordena o que está na tela.
+  // Preços ausentes (null) vão sempre para o fim, em qualquer ordenação.
+  const sortedSearchResults = useMemo(() => {
+    if (searchSort === 'relevancia') return searchResults
+    const dir = searchSort === 'menor-preco' ? 1 : -1
+    return [...searchResults].sort((a, b) => {
+      if (a.price === null && b.price === null) return 0
+      if (a.price === null) return 1
+      if (b.price === null) return -1
+      return (a.price - b.price) * dir
+    })
+  }, [searchResults, searchSort])
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       <header className="sticky top-0 z-20 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 dark:border-slate-800 dark:bg-slate-900/95 shadow-sm backdrop-blur">
@@ -582,10 +604,10 @@ export default function App() {
                 return (
                   <article
                     key={p.id}
-                    className="w-[78%] shrink-0 snap-start rounded-2xl border-2 border-green-500 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-green-600 dark:bg-slate-900 sm:w-[300px] lg:w-[320px]"
+                    className="w-[78%] shrink-0 snap-start rounded-2xl border-2 border-green-500 bg-white p-3 shadow-sm transition hover:shadow-md dark:border-green-600 dark:bg-slate-900 sm:w-[300px] lg:w-[320px]"
                   >
                     <ProductImage src={p.imageUrl} name={p.name} />
-                    <h3 className="mt-3 line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-slate-900 dark:text-white">
+                    <h3 className="mt-2 line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-slate-900 dark:text-white">
                       {p.name}
                     </h3>
                     <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -601,7 +623,7 @@ export default function App() {
                         </span>
                       )}
                     </div>
-                    <p className="mt-2 text-3xl font-extrabold text-green-700 dark:text-green-400">
+                    <p className="mt-2 text-2xl font-extrabold text-green-700 dark:text-green-400">
                       {cur !== null ? formatBRL(cur) : 'Preço não lido ainda'}
                     </p>
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -614,7 +636,7 @@ export default function App() {
                       href={p.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-3 block rounded-xl bg-green-600 px-3 py-2 text-center text-sm font-bold text-white shadow hover:bg-green-700"
+                      className="mt-2 block rounded-xl bg-green-600 px-3 py-1.5 text-center text-sm font-bold text-white shadow hover:bg-green-700"
                     >
                       Ver na loja
                     </a>
@@ -642,22 +664,33 @@ export default function App() {
               >
                 Limpar busca
               </button>
+              <label className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                Ordenar:
+                <select
+                  value={searchSort}
+                  onChange={(e) => setSearchSort(e.target.value as SearchSort)}
+                  className="rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-bold text-slate-700 dark:text-slate-200 focus:border-emerald-500 focus:outline-none"
+                >
+                  <option value="relevancia">Relevância</option>
+                  <option value="menor-preco">Menor preço</option>
+                  <option value="maior-preco">Maior preço</option>
+                </select>
+              </label>
             </div>
 
-            <div className="mb-4 flex flex-wrap gap-2">
+            <p className="mb-3 flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <span className="font-bold text-slate-700 dark:text-slate-200">
+                {totalSearchCount} resultado(s)
+              </span>
               {searchStores.map((s) => (
                 <span
                   key={s.store}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                    s.ok
-                      ? 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200'
-                      : 'bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200'
-                  }`}
+                  className={s.ok ? '' : 'font-semibold text-amber-700 dark:text-amber-300'}
                 >
-                  {STORE_LABELS[s.store]}: {s.ok ? `${s.count} resultado(s)` : s.error || 'não foi possível ler'}
+                  · {STORE_LABELS[s.store]} {s.ok ? s.count : s.error || 'não foi possível ler'}
                 </span>
               ))}
-            </div>
+            </p>
 
             {searching ? (
               <p className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 text-center text-sm text-slate-500 dark:text-slate-400">
@@ -669,16 +702,16 @@ export default function App() {
               </p>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {searchResults.map((r) => {
+                {sortedSearchResults.map((r) => {
                   const already = trackedUrls.has(normalizeUrl(r.url))
                   const isCheapest = cheapestPrice !== null && r.price === cheapestPrice
                   return (
                     <article
                       key={`${r.store}-${r.url}`}
-                      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm transition hover:shadow-md"
+                      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-sm transition hover:shadow-md"
                     >
                       <ProductImage src={r.imageUrl} name={r.name} />
-                      <div className="mt-3 flex items-start justify-between gap-2">
+                      <div className="mt-2 flex items-start justify-between gap-2">
                         <h3 className="line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-slate-900 dark:text-white">
                           {r.name}
                         </h3>
@@ -693,10 +726,10 @@ export default function App() {
                           </span>
                         )}
                       </div>
-                      <p className="mt-2 text-3xl font-extrabold text-emerald-700 dark:text-emerald-400">
+                      <p className="mt-2 text-2xl font-extrabold text-emerald-700 dark:text-emerald-400">
                         {r.price !== null ? formatBRL(r.price) : 'Preço não informado'}
                       </p>
-                      <div className="mt-3 flex gap-2">
+                      <div className="mt-2 flex gap-2">
                         {already ? (
                           <span className="flex-1 rounded-xl border border-green-600 dark:border-green-500 px-3 py-2 text-center text-sm font-bold text-green-700 dark:text-green-300">
                             Já monitorando ✓
@@ -705,7 +738,7 @@ export default function App() {
                           <button
                             onClick={() => handleMonitor(r)}
                             disabled={monitoringUrl === r.url}
-                            className="flex-1 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white shadow hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700"
+                            className="flex-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-sm font-bold text-white shadow hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700"
                           >
                             {monitoringUrl === r.url ? 'Adicionando...' : 'Monitorar'}
                           </button>
@@ -714,7 +747,7 @@ export default function App() {
                           href={r.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="rounded-xl border border-emerald-600 px-3 py-2 text-sm font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950"
+                          className="rounded-xl border border-emerald-600 px-3 py-1.5 text-sm font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950"
                         >
                           Ver na loja
                         </a>
@@ -916,12 +949,12 @@ export default function App() {
                   return (
                     <article
                       key={p.id}
-                      className={`rounded-2xl border bg-white dark:bg-slate-900 p-4 shadow-sm transition hover:shadow-md ${
+                      className={`rounded-2xl border bg-white dark:bg-slate-900 p-3 shadow-sm transition hover:shadow-md ${
                         deal ? 'border-green-400 dark:border-green-600 dark:border-green-500 ring-1 ring-green-300 dark:ring-green-700' : 'border-slate-200 dark:border-slate-800'
                       }`}
                     >
                       <ProductImage src={p.imageUrl} name={p.name} />
-                      <div className="mt-3 flex items-start justify-between gap-2">
+                      <div className="mt-2 flex items-start justify-between gap-2">
                         <h3 className="line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-slate-900 dark:text-white">
                           {p.name}
                         </h3>
@@ -951,7 +984,7 @@ export default function App() {
                       </div>
 
                       <div className="mt-2 flex items-end gap-2">
-                        <span className="text-3xl font-extrabold text-emerald-700 dark:text-emerald-400">
+                        <span className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400">
                           {cur !== null
                             ? formatBRL(cur)
                             : p.lastError
@@ -977,7 +1010,7 @@ export default function App() {
                         </p>
                       )}
 
-                      <div className="mt-3">
+                      <div className="mt-2">
                         <Sparkline points={p.history} />
                         {p.history.length > 0 && (
                           <p className="text-xs text-slate-400 dark:text-slate-500">
@@ -986,7 +1019,7 @@ export default function App() {
                         )}
                       </div>
 
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
                         <a
                           href={p.url}
                           target="_blank"
@@ -1016,7 +1049,7 @@ export default function App() {
                         </button>
                       </div>
 
-                      <div className="mt-3 flex gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
+                      <div className="mt-2 flex gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
                         <input
                           value={manualPrice[p.id] || ''}
                           onChange={(e) =>
