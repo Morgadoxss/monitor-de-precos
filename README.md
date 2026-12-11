@@ -1,4 +1,4 @@
-# Baratômetro
+# Tá Barato?
 
 Comparador de preços estilo Buscapé + monitor de preços de eletrônicos e qualquer
 produto. **Busque qualquer produto** e veja o preço nas lojas ao mesmo tempo, com o

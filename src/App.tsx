@@ -416,7 +416,7 @@ export default function App() {
               </span>
               <div className="min-w-0">
                 <h1 className="truncate text-lg font-extrabold leading-tight text-slate-900 dark:text-white sm:text-2xl">
-                  Baratômetro
+                  Tá Barato?
                 </h1>
                 <p className="hidden text-xs text-slate-500 dark:text-slate-400 sm:block">Compare preços antes de comprar</p>
               </div>
@@ -1050,7 +1050,7 @@ export default function App() {
         </section>
 
         <footer className="mt-10 border-t border-slate-200 dark:border-slate-800 pt-4 text-center text-xs text-slate-500 dark:text-slate-400">
-          O Baratômetro busca os preços nas lojas e mostra os alertas aqui no site. Se a
+          O Tá Barato? busca os preços nas lojas e mostra os alertas aqui no site. Se a
           leitura automática falhar, o site avisa e você pode registrar o preço manualmente.
           Preços exibidos são os informados pelas lojas no momento da verificação.
         </footer>
