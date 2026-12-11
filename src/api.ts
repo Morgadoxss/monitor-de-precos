@@ -51,8 +51,14 @@ export async function checkProduct(id: string): Promise<Product> {
   return data.product
 }
 
-export async function checkAll(): Promise<{ checked: number }> {
-  return req<{ checked: number }>('/api/check', { method: 'POST' })
+export async function checkAll(
+  limit = 50,
+  fresh = false
+): Promise<{ checked: number; remaining: number; total: number }> {
+  return req<{ checked: number; remaining: number; total: number }>('/api/check', {
+    method: 'POST',
+    body: JSON.stringify({ limit, fresh })
+  })
 }
 
 export async function addManualPrice(id: string, price: number): Promise<Product> {

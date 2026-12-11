@@ -115,6 +115,12 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
   const [checkingId, setCheckingId] = useState<string | null>(null)
+  const [checkProgress, setCheckProgress] = useState<string | null>(null)
+
+  // Paginação do dashboard: com 1.000+ produtos, renderizar tudo de uma
+  // vez pesa no navegador — mostra 60 por vez e carrega mais ao clicar.
+  const PAGE_SIZE = 60
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE)
 
   const [name, setName] = useState('')
   const [store, setStore] = useState<StoreId>('amazon')
@@ -285,17 +291,39 @@ export default function App() {
     }
   }
 
+  // Zera a paginação quando muda o filtro/ordenação.
+  useEffect(() => {
+    setVisibleLimit(PAGE_SIZE)
+  }, [storeFilter, categoryFilter, sortBy])
+
   async function handleCheckAll() {
     setChecking(true)
     setNotice(null)
+    setCheckProgress(null)
     try {
-      const r = await checkAll()
+      // A verificação completa roda em lotes de 50 (o servidor verifica os
+      // menos recentemente verificados) com progresso na tela — com 1.000+
+      // produtos, tudo de uma vez travaria o servidor.
+      let remaining = Infinity
+      let total = products.length
+      let checkedTotal = 0
+      let first = true
+      while (remaining > 0) {
+        const r = await checkAll(50, first)
+        first = false
+        checkedTotal += r.checked
+        remaining = r.remaining
+        total = r.total
+        setCheckProgress(`Verificando preços... ${total - remaining} de ${total} conferidos.`)
+        if (r.checked === 0) break
+      }
       await refresh()
-      setNotice(`Preços verificados: ${r.checked} produto(s). Veja os alertas abaixo.`)
+      setNotice(`Preços verificados: ${checkedTotal} produto(s). Veja os alertas abaixo.`)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Falha ao verificar os preços.')
     } finally {
       setChecking(false)
+      setCheckProgress(null)
     }
   }
 
@@ -362,7 +390,7 @@ export default function App() {
               disabled={checking || products.length === 0}
               className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
             >
-              {checking ? 'Verificando...' : 'Verificar preços agora'}
+              {checking ? (checkProgress ?? 'Verificando...') : 'Verificar preços agora'}
             </button>
           </div>
 
@@ -698,7 +726,7 @@ export default function App() {
                 ))}
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {visible.map((p) => {
+                {visible.slice(0, visibleLimit).map((p) => {
                   const cur = currentPrice(p)
                   const low = lowestPrice(p)
                   const high = highestPrice(p)
@@ -827,6 +855,19 @@ export default function App() {
                     </article>
                   )
                 })}
+              </div>
+              <div className="mt-6 text-center">
+                <p className="mb-2 text-sm text-slate-500">
+                  Mostrando {Math.min(visibleLimit, visible.length)} de {visible.length} produto(s)
+                </p>
+                {visible.length > visibleLimit && (
+                  <button
+                    onClick={() => setVisibleLimit((l) => l + PAGE_SIZE)}
+                    className="rounded-xl bg-orange-600 px-6 py-3 text-sm font-bold text-white shadow hover:bg-orange-700"
+                  >
+                    Carregar mais ({visible.length - visibleLimit} restantes)
+                  </button>
+                )}
               </div>
             </>
           )}

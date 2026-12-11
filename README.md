@@ -113,15 +113,20 @@ trocados no catálogo de exemplos por outros equivalentes que leem de verdade
 
 ## Exemplos
 
-O site nasce com 51 produtos de exemplo na linha do projeto — 6 TVs, 5 consoles,
-3 processadores, 2 placas-mãe, 3 teclados, 3 mouses, 2 placas de vídeo, 2
-monitores, memória RAM, armazenamento, fonte, gabinete, ventoinhas, notebooks,
-smartphones, headsets, fones Bluetooth, microfone, webcam, eletros de cozinha,
-casa inteligente e software/jogos — todos com link real da página do produto e
-marcados como exemplo. Os preços só aparecem depois da primeira verificação
-automática — nenhum preço de exemplo é inventado. Enquanto um produto ainda não
-tem preço nem foto, o card mostra "Buscando preço e foto…" e a página se atualiza
-sozinha até a verificação terminar.
+O site nasce com 3.226 produtos de exemplo na linha do projeto — TVs,
+monitores, notebooks, smartphones, teclados, mouses, placas de vídeo,
+processadores, placas-mãe, memória RAM, armazenamento, fontes, gabinetes,
+consoles, controles e jogos, headsets, fones Bluetooth, microfone, webcam,
+eletros de cozinha, casa inteligente e software/jogos — todos com link real
+da página do produto e marcados como exemplo. Os 51 exemplos originais
+ganham preço e foto na primeira verificação automática; os demais já nascem
+com o preço verificado e a foto (colheita programática nas buscas das lojas,
+scripts/harvest.mjs — nenhum preço de exemplo é inventado). Enquanto um
+produto ainda não tem preço nem foto, o card mostra "Buscando preço e foto…"
+e a página se atualiza sozinha até a verificação terminar. O dashboard mostra
+60 produtos por vez (botão "Carregar mais") e a verificação completa de
+preços roda em lotes de 50 pelo botão "Verificar preços agora", com progresso
+na tela — verificar 3.000+ produtos de uma vez travaria o servidor.
 
 ## Rodar localmente
 
