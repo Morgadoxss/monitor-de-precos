@@ -1,8 +1,28 @@
 # Monitor de Preços
 
-Bot de monitoramento de preços de eletrônicos e qualquer produto. A pessoa adiciona o
-produto (nome, loja e link), o bot verifica o preço de tempos em tempos e o site mostra
-o histórico em gráfico e um alerta de **OFERTA!** quando o preço chega no valor-alvo.
+Comparador de preços estilo Buscapé + monitor de preços de eletrônicos e qualquer
+produto. **Busque qualquer produto** e veja o preço nas lojas ao mesmo tempo, com o
+menor preço em destaque — e toque em **Monitorar** para acompanhar o preço dele de
+tempos em tempos. O site mostra o histórico em gráfico e um alerta de **OFERTA!**
+quando o preço chega no valor-alvo.
+
+## Busca (estilo Buscapé)
+
+A barra de busca fica no topo do site. O servidor procura o termo na Amazon,
+Americanas e Carrefour em paralelo e devolve os resultados unificados, ordenados
+pelo menor preço — o mais barato ganha o selo **Menor preço**. Cada resultado tem
+foto, loja, preço e o botão **Monitorar** (entra para o monitoramento em 1 toque,
+com preço e foto já preenchidos). Se uma loja bloquear a busca, a seção dela avisa
+honestamente — o site nunca inventa resultados.
+
+- **Amazon:** lê a página de busca (`/s?k=...`) — título, foto e preço de cada
+  resultado (`a-price`/`a-offscreen`).
+- **Americanas e Carrefour:** usam a API de busca inteligente da VTEX
+  (`intelligent-search`), com fallback da Americanas para a API de catálogo
+  quando a busca inteligente devolve zero resultados.
+
+Cada produto monitorado também tem o botão **Ver em outras lojas**, que busca o
+nome dele nas 3 lojas e mostra o comparativo lado a lado.
 
 ## Lojas
 

@@ -1,4 +1,4 @@
-import { Product } from '../shared/types'
+import { Product, SearchResult, SearchStoreStatus } from '../shared/types'
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -15,6 +15,16 @@ async function req<T>(url: string, init?: RequestInit): Promise<T> {
 export async function listProducts(): Promise<Product[]> {
   const data = await req<{ products: Product[] }>('/api/products')
   return data.products
+}
+
+export async function searchProducts(q: string): Promise<{
+  query: string
+  results: SearchResult[]
+  stores: SearchStoreStatus[]
+}> {
+  return req<{ query: string; results: SearchResult[]; stores: SearchStoreStatus[] }>(
+    `/api/search?q=${encodeURIComponent(q)}`
+  )
 }
 
 export async function addProduct(input: {

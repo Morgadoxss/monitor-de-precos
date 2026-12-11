@@ -82,6 +82,29 @@ export interface PricePoint {
   source: 'auto' | 'manual'
 }
 
+// Um resultado da busca de produtos nas lojas (estilo Buscapé): não é um
+// produto monitorado, é uma oferta encontrada na hora da busca.
+export interface SearchResult {
+  name: string
+  store: StoreId
+  price: number | null
+  imageUrl: string | null
+  url: string
+}
+
+export interface SearchStoreStatus {
+  store: StoreId
+  ok: boolean
+  count: number
+  error: string | null
+}
+
+export interface SearchResponse {
+  query: string
+  results: SearchResult[]
+  stores: SearchStoreStatus[]
+}
+
 export interface Product {
   id: string
   name: string

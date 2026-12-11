@@ -8,7 +8,9 @@ import {
   StoreId,
   CategoryId,
   CATEGORY_IDS,
-  STORE_IDS
+  STORE_IDS,
+  SearchResult,
+  SearchStoreStatus
 } from '../shared/types'
 
 const app = express()
@@ -662,6 +664,246 @@ async function fetchPageData(url: string): Promise<FetchResult> {
   return { price, imageUrl, error: null }
 }
 
+async function fetchJson(url: string, referer?: string): Promise<unknown> {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS)
+  try {
+    const headers: Record<string, string> = {
+      'User-Agent': UA,
+      Accept: 'application/json',
+      'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8'
+    }
+    if (referer) headers.Referer = referer
+    const res = await fetch(url, { signal: ctrl.signal, headers, redirect: 'follow' })
+    if (!res.ok) {
+      const err = new Error(`HTTP ${res.status}`) as Error & { status?: number }
+      err.status = res.status
+      throw err
+    }
+    return (await res.json()) as unknown
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function decodeHtmlEntities(s: string): string {
+  return s
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .trim()
+}
+
+// ---------- busca de produtos nas lojas (estilo Buscapé) ----------
+
+interface StoreSearchOutcome {
+  results: SearchResult[]
+  error: string | null
+}
+
+function searchErrorMessage(e: unknown): string {
+  const status = (e as { status?: number } | null)?.status
+  if (status === 403 || status === 401) return 'A loja bloqueou a busca automática (acesso negado).'
+  if (status === 429) return 'A loja limitou as consultas (muitas requisições). Tente mais tarde.'
+  if (status) return `A loja respondeu com erro HTTP ${status}.`
+  const msg = e instanceof Error ? e.message : ''
+  if (msg.toLowerCase().includes('abort')) return 'A loja demorou demais para responder.'
+  return 'Não consegui buscar nessa loja agora.'
+}
+
+function parseAmazonSearch(html: string): SearchResult[] {
+  const out: SearchResult[] = []
+  const seen = new Set<string>()
+  const blocks = html.split('data-component-type="s-search-result"')
+  for (const block of blocks.slice(1)) {
+    if (out.length >= 8) break
+    const asinMatch = block.match(/data-asin="([A-Z0-9]{10})"/)
+    if (!asinMatch) continue
+    const asin = asinMatch[1]
+    const url = `https://www.amazon.com.br/dp/${asin}`
+    if (seen.has(url)) continue
+    const titleMatch = block.match(/<h2[^>]*>\s*<span[^>]*>([^<]{5,300})<\/span>/)
+    if (!titleMatch) continue
+    const name = decodeHtmlEntities(titleMatch[1])
+    if (!name || /patrocinado/i.test(name)) continue
+    // Foto: tag img.s-image (src ou data-src); prefere versão maior.
+    const imgTag = block.match(/<img[^>]*class="s-image"[^>]*>/)
+    let imageUrl: string | null = null
+    if (imgTag) {
+      const src = imgTag[0].match(/(?:data-src|src)="([^"]+)"/)
+      if (src && /^https?:\/\//i.test(src[1])) {
+        imageUrl = src[1].replace('_AC_UL320_', '_AC_SL500_')
+      }
+    }
+    // Preço: primeiro a-price do bloco (o preço do produto, não do carrossel).
+    const priceMatch = block.match(
+      /<span class="a-price"[^>]*>\s*<span class="a-offscreen">([^<]+)<\/span>/
+    )
+    const price = priceMatch ? parseBRL(priceMatch[1]) : null
+    if (price === null) continue
+    seen.add(url)
+    out.push({ name, store: 'amazon', price, imageUrl, url })
+  }
+  return out
+}
+
+interface VtexProduct {
+  productName?: unknown
+  link?: unknown
+  linkText?: unknown
+  priceRange?: { sellingPrice?: { lowPrice?: unknown } }
+  items?: {
+    images?: { imageUrl?: unknown }[]
+    sellers?: { commertialOffer?: { Price?: unknown; AvailableQuantity?: unknown } }[]
+  }[]
+}
+
+function parseVtexProducts(data: unknown, baseUrl: string): SearchResult[] {
+  const out: SearchResult[] = []
+  const seen = new Set<string>()
+  const products = (data as { products?: unknown })?.products
+  if (!Array.isArray(products)) return out
+  for (const raw of products) {
+    if (out.length >= 8) break
+    const p = raw as VtexProduct
+    if (typeof p.productName !== 'string' || !p.productName.trim()) continue
+    const priceRaw = p.priceRange?.sellingPrice?.lowPrice
+    const price = typeof priceRaw === 'number' && priceRaw > 0 ? priceRaw : null
+    if (price === null) continue
+    const link = typeof p.link === 'string' ? p.link : ''
+    if (!link) continue
+    const url = /^https?:\/\//i.test(link) ? link : baseUrl + link
+    if (seen.has(url)) continue
+    const imageUrl =
+      typeof p.items?.[0]?.images?.[0]?.imageUrl === 'string'
+        ? (p.items[0].images[0].imageUrl as string)
+        : null
+    seen.add(url)
+    out.push({ name: p.productName.trim(), store: 'americanas', price, imageUrl, url })
+  }
+  return out
+}
+
+async function searchAmazon(query: string): Promise<StoreSearchOutcome> {
+  // A Amazon às vezes devolve 503 na busca quando o IP fez muitas
+  // consultas seguidas — tenta de novo uma vez antes de desistir.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const url = `https://www.amazon.com.br/s?k=${encodeURIComponent(query)}`
+      const { status, text } = await fetchText(url)
+      if (status === 503 || status === 429) {
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 2000))
+          continue
+        }
+        return {
+          results: [],
+          error: 'A loja limitou as consultas (muitas requisições). Tente mais tarde.'
+        }
+      }
+      if (status === 403 || status === 401) {
+        return { results: [], error: 'A loja bloqueou a busca automática (acesso negado).' }
+      }
+      if (status >= 400) {
+        return { results: [], error: `A loja respondeu com erro HTTP ${status}.` }
+      }
+      if (/captcha/i.test(text.slice(0, 20000)) && !/s-search-result/i.test(text)) {
+        return { results: [], error: 'A loja pediu verificação de robô (CAPTCHA).' }
+      }
+      const results = parseAmazonSearch(text)
+      // Página de bloqueio disfarçada: tem "captcha" no HTML e nenhum
+      // resultado legível — diz isso em vez de fingir que não achou nada.
+      if (results.length === 0 && /captcha/i.test(text)) {
+        return { results: [], error: 'A loja pediu verificação de robô (CAPTCHA).' }
+      }
+      return { results, error: null }
+    } catch (e) {
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 2000))
+        continue
+      }
+      return { results: [], error: searchErrorMessage(e) }
+    }
+  }
+  return { results: [], error: 'Não consegui buscar nessa loja agora.' }
+}
+
+const AMERICANAS_BASE = 'https://www.americanas.com.br'
+const CARREFOUR_BASE = 'https://www.carrefour.com.br'
+
+async function searchVtexIntelligent(
+  baseUrl: string,
+  store: StoreId,
+  query: string
+): Promise<StoreSearchOutcome> {
+  try {
+    // Americanas entende melhor o termo com hífen; o Carrefour prefere o
+    // termo com espaço (com hífen ele devolve zero resultados).
+    const q = store === 'americanas' ? query.trim().replace(/\s+/g, '-') : query.trim()
+    const url = `${baseUrl}/api/io/_v/api/intelligent-search/product_search/?query=${encodeURIComponent(
+      q
+    )}&page=1&pageSize=10`
+    const data = await fetchJson(url)
+    const results = parseVtexProducts(data, baseUrl).map((r) => ({ ...r, store }))
+    return { results, error: null }
+  } catch (e) {
+    return { results: [], error: searchErrorMessage(e) }
+  }
+}
+
+async function searchAmericanas(query: string): Promise<StoreSearchOutcome> {
+  const first = await searchVtexIntelligent(AMERICANAS_BASE, 'americanas', query)
+  if (first.error) return first
+  if (first.results.length > 0) return first
+  // A busca inteligente às vezes devolve zero e redireciona o termo para
+  // uma categoria — a API de catálogo (com os cabeçalhos certos) cobre
+  // esses casos.
+  try {
+    const url = `${AMERICANAS_BASE}/api/catalog_system/pub/products/search?ft=${encodeURIComponent(
+      query
+    )}&_from=0&_to=7`
+    const data = await fetchJson(url, `${AMERICANAS_BASE}/s?q=${encodeURIComponent(query)}`)
+    if (!Array.isArray(data)) return { results: [], error: null }
+    const out: SearchResult[] = []
+    const seen = new Set<string>()
+    for (const raw of data) {
+      if (out.length >= 8) break
+      const p = raw as VtexProduct
+      if (typeof p.productName !== 'string' || !p.productName.trim()) continue
+      const sellers = p.items?.[0]?.sellers ?? []
+      let price: number | null = null
+      for (const s of sellers) {
+        const offer = s.commertialOffer
+        const qty = Number(offer?.AvailableQuantity ?? 0)
+        const val = Number(offer?.Price ?? 0)
+        if (qty > 0 && val > 0) {
+          price = val
+          break
+        }
+      }
+      if (price === null) continue
+      const url = typeof p.link === 'string' ? p.link : ''
+      if (!url || seen.has(url)) continue
+      const imageUrl =
+        typeof p.items?.[0]?.images?.[0]?.imageUrl === 'string'
+          ? (p.items[0].images[0].imageUrl as string)
+          : null
+      seen.add(url)
+      out.push({ name: p.productName.trim(), store: 'americanas', price, imageUrl, url })
+    }
+    return { results: out, error: null }
+  } catch (e) {
+    return { results: [], error: searchErrorMessage(e) }
+  }
+}
+
+async function searchCarrefour(query: string): Promise<StoreSearchOutcome> {
+  return searchVtexIntelligent(CARREFOUR_BASE, 'carrefour', query)
+}
+
 async function checkProduct(p: Product): Promise<Product> {
   const now = new Date().toISOString()
   // Todas as lojas do site usam a leitura genérica da página (JSON-LD,
@@ -699,6 +941,35 @@ async function checkAllProducts(): Promise<void> {
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, products: store.products.length })
+})
+
+// Busca estilo Buscapé: procura o termo nas 3 lojas que leem preço e foto
+// (Amazon, Americanas e Carrefour) em paralelo e devolve os resultados
+// unificados, ordenados pelo menor preço. Se uma loja bloquear a busca, a
+// resposta diz isso honestamente — nunca inventa resultados.
+app.get('/api/search', async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
+  if (q.length < 2) {
+    res.status(400).json({ error: 'Digite ao menos 2 letras para buscar.' })
+    return
+  }
+  const [amz, ame, car] = await Promise.all([
+    searchAmazon(q),
+    searchAmericanas(q),
+    searchCarrefour(q)
+  ])
+  const stores: SearchStoreStatus[] = [
+    { store: 'amazon', ok: amz.error === null, count: amz.results.length, error: amz.error },
+    { store: 'americanas', ok: ame.error === null, count: ame.results.length, error: ame.error },
+    { store: 'carrefour', ok: car.error === null, count: car.results.length, error: car.error }
+  ]
+  const results = [...amz.results, ...ame.results, ...car.results].sort((a, b) => {
+    if (a.price === null && b.price === null) return 0
+    if (a.price === null) return 1
+    if (b.price === null) return -1
+    return a.price - b.price
+  })
+  res.json({ query: q, results, stores })
 })
 
 app.get('/api/products', (_req, res) => {
