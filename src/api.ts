@@ -22,6 +22,8 @@ export async function addProduct(input: {
   store: string
   url: string
   targetPrice: number | null
+  category?: string
+  imageUrl?: string | null
 }): Promise<Product> {
   const data = await req<{ product: Product }>('/api/products', {
     method: 'POST',

@@ -6,6 +6,12 @@ export type StoreId =
   | 'magazine-luiza'
   | 'aliexpress'
   | 'pichau'
+  | 'americanas'
+  | 'casas-bahia'
+  | 'ponto'
+  | 'extra'
+  | 'carrefour'
+  | 'leroy-merlin'
   | 'outra'
 
 export const STORE_LABELS: Record<StoreId, string> = {
@@ -16,6 +22,12 @@ export const STORE_LABELS: Record<StoreId, string> = {
   'magazine-luiza': 'Magazine Luiza',
   aliexpress: 'AliExpress',
   pichau: 'Pichau',
+  americanas: 'Americanas',
+  'casas-bahia': 'Casas Bahia',
+  ponto: 'Ponto',
+  extra: 'Extra',
+  carrefour: 'Carrefour',
+  'leroy-merlin': 'Leroy Merlin',
   outra: 'Outra loja'
 }
 
@@ -27,7 +39,56 @@ export const STORE_IDS: StoreId[] = [
   'magazine-luiza',
   'aliexpress',
   'pichau',
+  'americanas',
+  'casas-bahia',
+  'ponto',
+  'extra',
+  'carrefour',
+  'leroy-merlin',
   'outra'
+]
+
+// Categorias na linha do projeto: eletrônicos de consumo, peças e periféricos
+// de PC, consoles e jogos, casa inteligente, eletros de cozinha, áudio e gadgets.
+export type CategoryId =
+  | 'pc-gamer'
+  | 'audio'
+  | 'tv-video'
+  | 'informatica'
+  | 'perifericos'
+  | 'celulares'
+  | 'console'
+  | 'casa-inteligente'
+  | 'cozinha'
+  | 'casa-ferramentas'
+  | 'outros'
+
+export const CATEGORY_LABELS: Record<CategoryId, string> = {
+  'pc-gamer': 'PC Gamer',
+  audio: 'Áudio',
+  'tv-video': 'TV e Vídeo',
+  informatica: 'Informática',
+  perifericos: 'Periféricos',
+  celulares: 'Celulares',
+  console: 'Console',
+  'casa-inteligente': 'Casa Inteligente',
+  cozinha: 'Cozinha',
+  'casa-ferramentas': 'Casa e Ferramentas',
+  outros: 'Outros'
+}
+
+export const CATEGORY_IDS: CategoryId[] = [
+  'pc-gamer',
+  'audio',
+  'tv-video',
+  'informatica',
+  'perifericos',
+  'celulares',
+  'console',
+  'casa-inteligente',
+  'cozinha',
+  'casa-ferramentas',
+  'outros'
 ]
 
 export interface PricePoint {
@@ -44,6 +105,8 @@ export interface Product {
   targetPrice: number | null
   createdAt: string
   example?: boolean
+  category?: CategoryId | null
+  imageUrl?: string | null
   history: PricePoint[]
   lastError: string | null
   lastCheckedAt: string | null

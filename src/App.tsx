@@ -2,8 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   Product,
   StoreId,
+  CategoryId,
   STORE_IDS,
   STORE_LABELS,
+  CATEGORY_IDS,
+  CATEGORY_LABELS,
   currentPrice,
   lowestPrice,
   highestPrice,
@@ -66,6 +69,27 @@ function Sparkline({ points }: { points: { price: number; checkedAt: string }[] 
   )
 }
 
+function ProductImage({ src, name }: { src?: string | null; name: string }) {
+  const [failed, setFailed] = useState(false)
+  if (!src || failed) {
+    return (
+      <div className="flex h-40 w-full items-center justify-center rounded-lg bg-slate-100 text-xs font-medium text-slate-400">
+        Sem foto disponível
+      </div>
+    )
+  }
+  return (
+    <img
+      src={src}
+      alt={name}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className="h-40 w-full rounded-lg bg-white object-contain"
+    />
+  )
+}
+
 export default function App() {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
@@ -78,9 +102,12 @@ export default function App() {
   const [store, setStore] = useState<StoreId>('mercado-livre')
   const [url, setUrl] = useState('')
   const [target, setTarget] = useState('')
+  const [category, setCategory] = useState<CategoryId>('outros')
+  const [imageUrl, setImageUrl] = useState('')
   const [adding, setAdding] = useState(false)
 
   const [storeFilter, setStoreFilter] = useState<'todas' | StoreId>('todas')
+  const [categoryFilter, setCategoryFilter] = useState<'todas' | CategoryId>('todas')
   const [sortBy, setSortBy] = useState<'desconto' | 'menor-preco' | 'recentes'>('desconto')
 
   const [manualPrice, setManualPrice] = useState<Record<string, string>>({})
@@ -103,8 +130,16 @@ export default function App() {
 
   const deals = useMemo(() => products.filter(isDeal), [products])
 
+  const categoriesInUse = useMemo(() => {
+    const seen = new Set<CategoryId>()
+    for (const p of products) seen.add(p.category || 'outros')
+    return CATEGORY_IDS.filter((c) => seen.has(c))
+  }, [products])
+
   const visible = useMemo(() => {
-    let list = storeFilter === 'todas' ? [...products] : products.filter((p) => p.store === storeFilter)
+    let list = [...products]
+    if (storeFilter !== 'todas') list = list.filter((p) => p.store === storeFilter)
+    if (categoryFilter !== 'todas') list = list.filter((p) => (p.category || 'outros') === categoryFilter)
     if (sortBy === 'desconto') {
       list.sort((a, b) => (discountFromHighest(b) ?? -1) - (discountFromHighest(a) ?? -1))
     } else if (sortBy === 'menor-preco') {
@@ -113,7 +148,7 @@ export default function App() {
       list.sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
     }
     return list
-  }, [products, storeFilter, sortBy])
+  }, [products, storeFilter, categoryFilter, sortBy])
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault()
@@ -126,12 +161,21 @@ export default function App() {
     }
     setAdding(true)
     try {
-      const p = await addProduct({ name: name.trim(), store, url: url.trim(), targetPrice })
+      const p = await addProduct({
+        name: name.trim(),
+        store,
+        url: url.trim(),
+        targetPrice,
+        category,
+        imageUrl: imageUrl.trim() === '' ? null : imageUrl.trim()
+      })
       setProducts((prev) => [p, ...prev])
       setName('')
       setUrl('')
       setTarget('')
-      setNotice('Produto adicionado! Clique em "Verificar preços agora" para buscar o preço atual.')
+      setCategory('outros')
+      setImageUrl('')
+      setNotice('Produto adicionado! O preço e a foto estão sendo buscados agora — atualize a página em alguns segundos.')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não consegui adicionar o produto.')
     } finally {
@@ -199,8 +243,9 @@ export default function App() {
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Monitor de Preços</h1>
             <p className="text-sm text-slate-500">
-              Acompanhe eletrônicos e qualquer produto — Amazon, Mercado Livre, Shopee, KaBuM!,
-              Magazine Luiza, AliExpress, Pichau e mais.
+              Acompanhe eletrônicos, peças de PC, consoles, casa inteligente, eletros de cozinha,
+              áudio e gadgets — Amazon, Mercado Livre, Shopee, KaBuM!, Magazine Luiza, AliExpress,
+              Pichau, Americanas, Casas Bahia, Ponto, Extra, Carrefour, Leroy Merlin e mais.
             </p>
           </div>
           <button
@@ -293,6 +338,30 @@ export default function App() {
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
               />
             </label>
+            <label className="block text-sm font-medium text-slate-700">
+              Categoria
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as CategoryId)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
+              >
+                {CATEGORY_IDS.map((c) => (
+                  <option key={c} value={c}>
+                    {CATEGORY_LABELS[c]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm font-medium text-slate-700 md:col-span-2">
+              Link da foto (opcional)
+              <input
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                type="url"
+                placeholder="Cole o link de uma imagem do produto — se vazio, o site tenta buscar a foto na loja"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
+              />
+            </label>
             <div className="flex items-end">
               <button
                 type="submit"
@@ -345,7 +414,33 @@ export default function App() {
               Nenhum produto por aqui ainda. Adicione o primeiro produto acima.
             </p>
           ) : (
-            <div className="grid gap-4 md:grid-cols-2">
+            <>
+              <div className="mb-3 flex flex-wrap gap-2">
+                <button
+                  onClick={() => setCategoryFilter('todas')}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                    categoryFilter === 'todas'
+                      ? 'bg-blue-700 text-white'
+                      : 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-100'
+                  }`}
+                >
+                  Todas as categorias
+                </button>
+                {categoriesInUse.map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => setCategoryFilter(c)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      categoryFilter === c
+                        ? 'bg-blue-700 text-white'
+                        : 'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-100'
+                    }`}
+                  >
+                    {CATEGORY_LABELS[c]}
+                  </button>
+                ))}
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
               {visible.map((p) => {
                 const cur = currentPrice(p)
                 const low = lowestPrice(p)
@@ -363,7 +458,7 @@ export default function App() {
                       <div>
                         <h3 className="font-bold text-slate-900">{p.name}</h3>
                         <p className="text-xs text-slate-500">
-                          {STORE_LABELS[p.store]}
+                          {STORE_LABELS[p.store]} · {CATEGORY_LABELS[p.category || 'outros']}
                           {p.example ? ' · Exemplo' : ''}
                         </p>
                       </div>
@@ -376,6 +471,10 @@ export default function App() {
                           Meta: {formatBRL(p.targetPrice)}
                         </span>
                       ) : null}
+                    </div>
+
+                    <div className="mt-3">
+                      <ProductImage src={p.imageUrl} name={p.name} />
                     </div>
 
                     <div className="mt-3 flex items-end gap-2">
@@ -454,7 +553,8 @@ export default function App() {
                   </article>
                 )
               })}
-            </div>
+              </div>
+            </>
           )}
         </section>
 
