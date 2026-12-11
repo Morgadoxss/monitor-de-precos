@@ -9,17 +9,19 @@ quando o preço chega no valor-alvo.
 ## Busca (estilo Buscapé)
 
 A barra de busca fica no topo do site. O servidor procura o termo na Amazon,
-Americanas e Carrefour em paralelo e devolve os resultados unificados, ordenados
-pelo menor preço — o mais barato ganha o selo **Menor preço**. Cada resultado tem
-foto, loja, preço e o botão **Monitorar** (entra para o monitoramento em 1 toque,
-com preço e foto já preenchidos). Se uma loja bloquear a busca, a seção dela avisa
-honestamente — o site nunca inventa resultados.
+Americanas e Carrefour em paralelo e devolve até **20 resultados por loja**
+(até 60 no total), unificados e ordenados pelo menor preço — o mais barato ganha
+o selo **Menor preço**. Cada resultado tem foto, loja, preço e o botão
+**Monitorar** (entra para o monitoramento em 1 toque, com preço e foto já
+preenchidos). Se uma loja bloquear a busca, a seção dela avisa honestamente —
+o site nunca inventa resultados.
 
 - **Amazon:** lê a página de busca (`/s?k=...`) — título, foto e preço de cada
-  resultado (`a-price`/`a-offscreen`).
+  resultado (`a-price`/`a-offscreen`); se a primeira página trouxer menos de 20
+  resultados, completa com a página 2.
 - **Americanas e Carrefour:** usam a API de busca inteligente da VTEX
-  (`intelligent-search`), com fallback da Americanas para a API de catálogo
-  quando a busca inteligente devolve zero resultados.
+  (`intelligent-search`, `pageSize=20`), com fallback da Americanas para a API
+  de catálogo quando a busca inteligente devolve zero resultados.
 
 Cada produto monitorado também tem o botão **Ver em outras lojas**, que busca o
 nome dele nas 3 lojas e mostra o comparativo lado a lado.
@@ -37,7 +39,11 @@ Mercado Livre, Shopee, KaBuM!, Magazine Luiza, AliExpress, Pichau, Casas Bahia,
 Ponto, Extra e Leroy Merlin foram tiradas do site porque bloqueiam a leitura de
 preço e foto a partir do servidor no Render (HTTP 403 ou CAPTCHA). A KaBuM! lia
 preço a partir de outra máquina, mas bloqueia o IP do Render — por isso também
-saiu: o que vale é o que funciona no ar.
+saiu: o que vale é o que funciona no ar. Casas Bahia, Ponto, Extra e Magazine
+Luiza também foram testadas para a **busca** em 11/12/2026 (API de busca
+inteligente da VTEX e página de busca da Magazine Luiza) e bloquearam do mesmo
+jeito (403 / conexão recusada) — por isso a busca cobre só Amazon, Americanas e
+Carrefour.
 
 ## Categorias
 
