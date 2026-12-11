@@ -160,6 +160,7 @@ export default function App() {
   const searchRef = useRef<HTMLDivElement>(null)
   const storeChipsRef = useRef<HTMLDivElement>(null)
   const categoryChipsRef = useRef<HTMLDivElement>(null)
+  const dealsRef = useRef<HTMLDivElement>(null)
 
   // As linhas de filtros rolam na horizontal no celular — mantém o chip
   // do filtro ativo sempre visível na linha.
@@ -173,6 +174,13 @@ export default function App() {
       ?.querySelector('[data-active="true"]')
       ?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
   }, [categoryFilter])
+
+  // Carrossel "Ofertas agora": rola os cards para o lado.
+  function scrollDeals(dir: 1 | -1) {
+    const el = dealsRef.current
+    if (!el) return
+    el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: 'smooth' })
+  }
 
   async function refresh() {
     try {
@@ -534,8 +542,31 @@ export default function App() {
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 Estes produtos estão no preço-alvo ou abaixo dele:
               </p>
+              <div className="ml-auto hidden gap-2 sm:flex">
+                <button
+                  type="button"
+                  onClick={() => scrollDeals(-1)}
+                  aria-label="Ver ofertas anteriores"
+                  title="Ver ofertas anteriores"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-lg font-bold text-slate-700 shadow ring-1 ring-slate-300 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-800"
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollDeals(1)}
+                  aria-label="Ver próximas ofertas"
+                  title="Ver próximas ofertas"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-lg font-bold text-slate-700 shadow ring-1 ring-slate-300 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-800"
+                >
+                  ›
+                </button>
+              </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div
+              ref={dealsRef}
+              className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-4 pb-2"
+            >
               {deals.map((p) => {
                 const cur = currentPrice(p)
                 const target = p.targetPrice!
@@ -546,7 +577,7 @@ export default function App() {
                 return (
                   <article
                     key={p.id}
-                    className="rounded-2xl border-2 border-green-500 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-green-600 dark:bg-slate-900"
+                    className="w-[78%] shrink-0 snap-start rounded-2xl border-2 border-green-500 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-green-600 dark:bg-slate-900 sm:w-[300px] lg:w-[320px]"
                   >
                     <ProductImage src={p.imageUrl} name={p.name} />
                     <h3 className="mt-3 line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-slate-900 dark:text-white">
