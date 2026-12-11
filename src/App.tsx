@@ -845,7 +845,7 @@ export default function App() {
                   : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
-              Todas as lojas
+              Todos
             </button>
             {STORE_IDS.map((s) => (
               <button
