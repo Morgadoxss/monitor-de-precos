@@ -19,3 +19,14 @@ body {
   background-color: #020617;
   color: #e2e8f0;
 }
+
+/* Linhas de filtros roláveis no celular: rolam na horizontal sem
+   mostrar barra de rolagem. */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

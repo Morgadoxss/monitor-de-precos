@@ -158,6 +158,21 @@ export default function App() {
   const [compareFor, setCompareFor] = useState<string | null>(null)
   const [monitoringUrl, setMonitoringUrl] = useState<string | null>(null)
   const searchRef = useRef<HTMLDivElement>(null)
+  const storeChipsRef = useRef<HTMLDivElement>(null)
+  const categoryChipsRef = useRef<HTMLDivElement>(null)
+
+  // As linhas de filtros rolam na horizontal no celular — mantém o chip
+  // do filtro ativo sempre visível na linha.
+  useEffect(() => {
+    storeChipsRef.current
+      ?.querySelector('[data-active="true"]')
+      ?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+  }, [storeFilter])
+  useEffect(() => {
+    categoryChipsRef.current
+      ?.querySelector('[data-active="true"]')
+      ?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+  }, [categoryFilter])
 
   async function refresh() {
     try {
@@ -385,25 +400,25 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       <header className="sticky top-0 z-20 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 dark:border-slate-800 dark:bg-slate-900/95 shadow-sm backdrop-blur">
-        <div className="mx-auto max-w-6xl px-4 pb-3 pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-600 text-lg font-extrabold text-white">
+        <div className="mx-auto max-w-6xl px-3 pb-2 pt-2 sm:px-4 sm:pb-3 sm:pt-4">
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-600 text-base font-extrabold text-white sm:h-10 sm:w-10 sm:rounded-xl sm:text-lg">
                 R$
               </span>
-              <div>
-                <h1 className="text-xl font-extrabold leading-tight text-slate-900 dark:text-white sm:text-2xl">
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-extrabold leading-tight text-slate-900 dark:text-white sm:text-2xl">
                   Monitor de Preços
                 </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Compare preços antes de comprar</p>
+                <p className="hidden text-xs text-slate-500 dark:text-slate-400 sm:block">Compare preços antes de comprar</p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
                 aria-label={theme === 'dark' ? 'Mudar para tema claro' : 'Mudar para tema escuro'}
                 title={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-100 dark:bg-slate-800 dark:text-amber-300 dark:ring-slate-700 dark:hover:bg-slate-700"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-100 dark:bg-slate-800 dark:text-amber-300 dark:ring-slate-700 dark:hover:bg-slate-700 sm:h-10 sm:w-10"
               >
                 {theme === 'dark' ? (
                   <svg
@@ -440,9 +455,27 @@ export default function App() {
               <button
                 onClick={handleCheckAll}
                 disabled={checking || products.length === 0}
-                className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300 dark:disabled:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:disabled:text-slate-500"
+                aria-label="Verificar preços agora"
+                title="Verificar preços agora"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white shadow hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white dark:disabled:bg-slate-700 dark:disabled:text-slate-500 sm:h-auto sm:w-auto sm:px-4 sm:py-2 sm:text-sm sm:font-semibold"
               >
-                {checking ? (checkProgress ?? 'Verificando...') : 'Verificar preços agora'}
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  strokeWidth={2}
+                  stroke="currentColor"
+                  className={`h-5 w-5 sm:hidden ${checking ? 'animate-spin' : ''}`}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"
+                  />
+                </svg>
+                <span className="hidden sm:inline">
+                  {checking ? (checkProgress ?? 'Verificando...') : 'Verificar preços agora'}
+                </span>
               </button>
             </div>
           </div>
@@ -452,30 +485,35 @@ export default function App() {
               e.preventDefault()
               runSearch(searchQuery)
             }}
-            className="mt-3 flex gap-2"
+            className="mt-2 flex gap-2 sm:mt-3"
           >
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar qualquer produto... ex.: RTX 4060, TV 55 polegadas, air fryer"
-              className="h-12 w-full rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 px-4 text-base text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-orange-500 focus:outline-none"
+              className="h-10 w-full rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 px-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-orange-500 focus:outline-none sm:h-12 sm:px-4 sm:text-base"
             />
             <button
               type="submit"
               disabled={searching}
-              className="h-12 shrink-0 rounded-xl bg-orange-600 px-5 text-base font-bold text-white shadow hover:bg-orange-700 disabled:bg-slate-300 dark:disabled:bg-slate-700"
+              className="h-10 shrink-0 rounded-xl bg-orange-600 px-4 text-sm font-bold text-white shadow hover:bg-orange-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 sm:h-12 sm:px-5 sm:text-base"
             >
               {searching ? 'Buscando...' : 'Buscar'}
             </button>
           </form>
-          <p className="mt-2 text-center text-xs text-slate-500 dark:text-slate-400">
+          {checking && checkProgress && (
+            <p className="mt-2 text-center text-xs font-medium text-orange-700 dark:text-orange-400 sm:hidden">
+              {checkProgress}
+            </p>
+          )}
+          <p className="mt-2 hidden text-center text-xs text-slate-500 dark:text-slate-400 sm:block">
             Busca ao mesmo tempo na <strong>Amazon</strong>, <strong>Americanas</strong> e{' '}
             <strong>Carrefour</strong> — e mostra o menor preço primeiro.
           </p>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <main className="mx-auto max-w-6xl px-4 py-4 sm:py-6">
         {error && (
           <div className="mb-4 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-800 dark:text-red-200">
             {error}
@@ -552,7 +590,7 @@ export default function App() {
         )}
 
         {searchedQuery !== null && (
-          <section ref={searchRef} className="mb-8 scroll-mt-40">
+          <section ref={searchRef} className="mb-8 scroll-mt-28 sm:scroll-mt-40">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
                 {compareFor ? `Comparando preços de: ${compareFor}` : `Resultados para "${searchedQuery}"`}
@@ -763,10 +801,14 @@ export default function App() {
             </div>
           </div>
 
-          <div className="mb-4 flex flex-wrap gap-2">
+          <div
+            ref={storeChipsRef}
+            className="no-scrollbar -mx-4 mb-3 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1 sm:mb-4"
+          >
             <button
               onClick={() => setStoreFilter('todas')}
-              className={`rounded-full px-3 py-1.5 text-xs font-bold ${
+              data-active={storeFilter === 'todas' ? 'true' : undefined}
+              className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
                 storeFilter === 'todas'
                   ? 'bg-orange-600 text-white'
                   : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -778,7 +820,8 @@ export default function App() {
               <button
                 key={s}
                 onClick={() => setStoreFilter(s)}
-                className={`rounded-full px-3 py-1.5 text-xs font-bold ${
+                data-active={storeFilter === s ? 'true' : undefined}
+                className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
                   storeFilter === s
                     ? 'bg-orange-600 text-white'
                     : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -797,10 +840,14 @@ export default function App() {
             </p>
           ) : (
             <>
-              <div className="mb-4 flex flex-wrap gap-2">
+              <div
+                ref={categoryChipsRef}
+                className="no-scrollbar -mx-4 mb-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1"
+              >
                 <button
                   onClick={() => setCategoryFilter('todas')}
-                  className={`rounded-full px-3 py-1.5 text-xs font-bold ${
+                  data-active={categoryFilter === 'todas' ? 'true' : undefined}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
                     categoryFilter === 'todas'
                       ? 'bg-orange-600 text-white'
                       : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -812,7 +859,8 @@ export default function App() {
                   <button
                     key={c}
                     onClick={() => setCategoryFilter(c)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-bold ${
+                    data-active={categoryFilter === c ? 'true' : undefined}
+                    className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
                       categoryFilter === c
                         ? 'bg-orange-600 text-white'
                         : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 ring-1 ring-slate-300 dark:ring-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
