@@ -167,6 +167,25 @@ function ProductImage({ src, name, compact }: { src?: string | null; name: strin
   )
 }
 
+// Acessório é o que o nome anuncia logo no começo (Moldura para..., Cabo
+// de..., Suporte de parede para...). A palavra solta no meio não conta:
+// a TV da Amazon traz "Suporte de parede incluso" e é a TV mesmo.
+const ACCESSORY_WORDS = [
+  'controle', 'remoto', 'capa', 'pelicula', 'suporte', 'cabo', 'adaptador',
+  'carregador', 'pilha', 'protetor', 'moldura', 'cord', 'cable'
+]
+
+function isAccessoryName(name: string): boolean {
+  const words = name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length > 0)
+  if (words.includes('compativel') || words.includes('compatible')) return true
+  return words.slice(0, 8).some((w) => ACCESSORY_WORDS.includes(w))
+}
+
 // Logo + nome da loja, pra reconhecer de relance quem está vendendo.
 const STORE_DOMAINS: Record<string, string> = {
   amazon: 'amazon.com.br',
@@ -243,13 +262,9 @@ function ComparePanel({
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
   const queryTokens = norm(query).split(/[^a-z0-9]+/).filter((t) => t.length > 0)
-  const ACCESSORY = [
-    'controle', 'remoto', 'capa', 'pelicula', 'suporte', 'cabo', 'adaptador',
-    'carregador', 'pilha', 'protetor', 'moldura', 'cord', 'compativel'
-  ]
   const isExact = (r: SearchResult) => {
     const words = norm(r.name).split(/[^a-z0-9]+/).filter((t) => t.length > 0)
-    if (words.some((w) => ACCESSORY.includes(w))) return false
+    if (isAccessoryName(r.name)) return false
     return queryTokens.every((t) =>
       words.some((w) => w === t || (/\d/.test(w) && w.includes(t)))
     )
@@ -260,7 +275,7 @@ function ComparePanel({
     const modelTokens = queryTokens.filter((t) => /\d/.test(t))
     exactResults = results.filter((r) => {
       const words = norm(r.name).split(/[^a-z0-9]+/).filter((t) => t.length > 0)
-      if (words.some((w) => ACCESSORY.includes(w))) return false
+      if (isAccessoryName(r.name)) return false
       return modelTokens.length > 0 && modelTokens.every((t) =>
         words.some((w) => w === t || (/\d/.test(w) && w.includes(t)))
       )
@@ -743,19 +758,8 @@ export default function App() {
   // resultado nem sempre é o mais barato.
   // Selo "Menor preço": acessório (cabo, moldura, controle...) não conta,
   // senão o selo vai parar num cabo de R$ 92 no meio das TVs.
-  const ACCESSORY_WORDS = [
-    'controle', 'remoto', 'capa', 'pelicula', 'suporte', 'cabo', 'adaptador',
-    'carregador', 'pilha', 'protetor', 'moldura', 'cord', 'compativel'
-  ]
   const priced = searchResults
-    .filter((r) => {
-      const words = r.name
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .split(/[^a-z0-9]+/)
-      return !words.some((w) => ACCESSORY_WORDS.includes(w))
-    })
+    .filter((r) => !isAccessoryName(r.name))
     .map((r) => r.price)
     .filter((p): p is number => p !== null)
   const cheapestPrice = priced.length > 0 ? Math.min(...priced) : null
