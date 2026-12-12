@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Product,
   StoreId,
@@ -184,6 +184,36 @@ function isAccessoryName(name: string): boolean {
     .filter((t) => t.length > 0)
   if (words.includes('compativel') || words.includes('compatible')) return true
   return words.slice(0, 8).some((w) => ACCESSORY_WORDS.includes(w))
+}
+
+// O item é exatamente o que foi pesquisado? Casa todos os termos com
+// número da busca (o modelo, ex.: C6K dentro de 55C6K) e não é acessório.
+// Esses vão pra cima, do mais barato pro mais caro; o resto é "similar".
+function isExactSearchResult(name: string, query: string | null): boolean {
+  if (!query) return false
+  const norm = (s: string) =>
+    s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const modelTokens = norm(query)
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 2 && /\d/.test(t))
+  if (modelTokens.length === 0) return false
+  if (isAccessoryName(name)) return false
+  const words = norm(name).split(/[^a-z0-9]+/).filter((t) => t.length > 0)
+  return modelTokens.every((t) =>
+    words.some((w) => w === t || (/\d/.test(w) && w.includes(t)))
+  )
+}
+
+// Código do modelo pra mostrar no card (o título cortado escondia o
+// "55C6K" no fim do nome da Amazon).
+function modelCode(name: string): string | null {
+  const tokens = name
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/)
+    .filter((t) => t.length >= 4 && /[A-Z]/.test(t) && /\d/.test(t) && !COMPARE_SPEC.test(t.toLowerCase()))
+  if (tokens.length === 0) return null
+  // O modelo costuma ser o código mais específico, geralmente no fim.
+  return tokens[tokens.length - 1]
 }
 
 // Logo + nome da loja, pra reconhecer de relance quem está vendendo.
@@ -771,15 +801,23 @@ export default function App() {
   // servidor devolve nem os filtros — só reordena o que está na tela.
   // Preços ausentes (null) vão sempre para o fim, em qualquer ordenação.
   const sortedSearchResults = useMemo(() => {
-    if (searchSort === 'relevancia') return searchResults
-    const dir = searchSort === 'menor-preco' ? 1 : -1
-    return [...searchResults].sort((a, b) => {
+    const byPrice = (dir: 1 | -1) => (a: SearchResult, b: SearchResult) => {
       if (a.price === null && b.price === null) return 0
       if (a.price === null) return 1
       if (b.price === null) return -1
       return (a.price - b.price) * dir
-    })
-  }, [searchResults, searchSort])
+    }
+    if (searchSort !== 'relevancia') {
+      return [...searchResults].sort(byPrice(searchSort === 'menor-preco' ? 1 : -1))
+    }
+    // Relevância: primeiro só o que foi realmente pesquisado (modelo
+    // exato), do mais barato pro mais caro; depois os similares.
+    const exact = searchResults
+      .filter((r) => isExactSearchResult(r.name, searchedQuery))
+      .sort(byPrice(1))
+    const similar = searchResults.filter((r) => !isExactSearchResult(r.name, searchedQuery))
+    return [...exact, ...similar]
+  }, [searchResults, searchSort, searchedQuery])
 
   return (
     <div className="min-h-screen bg-[var(--pm-bg)]">
@@ -1067,12 +1105,29 @@ export default function App() {
               </p>
             ) : (
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-                {sortedSearchResults.map((r) => {
+                {sortedSearchResults.map((r, idx) => {
                   const already = trackedUrls.has(normalizeUrl(r.url))
                   const isCheapest = cheapestPrice !== null && r.price === cheapestPrice
+                  const exact = isExactSearchResult(r.name, searchedQuery)
+                  const prevExact =
+                    idx > 0 && isExactSearchResult(sortedSearchResults[idx - 1].name, searchedQuery)
+                  const showExactHeading = searchSort === 'relevancia' && exact && idx === 0
+                  const showSimilarHeading =
+                    searchSort === 'relevancia' && !exact && (idx === 0 || prevExact)
+                  const code = modelCode(r.name)
                   return (
+                    <Fragment key={`${r.store}-${r.url}`}>
+                      {showExactHeading && (
+                        <h3 className="col-span-full text-base font-extrabold text-[var(--pm-text)]">
+                          {searchedQuery} — o que você pesquisou, do mais barato pro mais caro
+                        </h3>
+                      )}
+                      {showSimilarHeading && (
+                        <h3 className="col-span-full mt-2 text-base font-extrabold text-[var(--pm-text)]">
+                          Similares
+                        </h3>
+                      )}
                     <article
-                      key={`${r.store}-${r.url}`}
                       className="rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface)] p-2"
                     >
                       {/* Foto e título clicáveis: levam direto ao produto na loja */}
@@ -1088,6 +1143,11 @@ export default function App() {
                       </div>
                       <div className="mt-1 flex flex-wrap gap-1">
                         <StoreBadge store={r.store} label={STORE_LABELS[r.store] ?? r.store} />
+                        {code && (
+                          <span className="rounded-full bg-[var(--pm-surface2)] px-2 py-0.5 text-xs font-extrabold text-[var(--pm-text)]">
+                            {code}
+                          </span>
+                        )}
                         {isCheapest && (
                           <span className="rounded-full bg-[var(--pm-badge)] px-2 py-0.5 text-xs font-bold text-[var(--pm-badge-text)]">
                             Menor preço
@@ -1121,6 +1181,7 @@ export default function App() {
                         </a>
                       </div>
                     </article>
+                    </Fragment>
                   )
                 })}
               </div>
