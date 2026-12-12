@@ -505,14 +505,67 @@ export default function App() {
   // Contador de buscas: dispara a rolagem até os resultados a cada busca,
   // mesmo repetindo o mesmo termo.
   const [searchNonce, setSearchNonce] = useState(0)
+  // Busca salva: atualizar a página não perde a pesquisa nem o item que
+  // estava na tela. O termo fica na URL (?q=) e no navegador, e a posição
+  // da rolagem fica guardada pra voltar pro mesmo lugar.
+  const suppressScrollRef = useRef(false)
+  const pendingRestoreYRef = useRef<number | null>(null)
 
   // Ao buscar, a página desce sozinha até os resultados. Sem isso, no
   // celular a tela ficava no topo (cabeçalho + ofertas) e os resultados
   // nasciam escondidos abaixo — parecia que a busca não levava ao produto.
   useEffect(() => {
     if (searchNonce === 0) return
+    if (suppressScrollRef.current) {
+      suppressScrollRef.current = false
+      return
+    }
     searchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [searchNonce])
+
+  // Guarda a posição da rolagem o tempo todo.
+  useEffect(() => {
+    const save = () => {
+      try {
+        sessionStorage.setItem('ta-barato-scroll', String(window.scrollY))
+      } catch {
+        // sem storage, sem restauração — a busca continua salva na URL
+      }
+    }
+    window.addEventListener('scroll', save, { passive: true })
+    window.addEventListener('beforeunload', save)
+    return () => {
+      window.removeEventListener('scroll', save)
+      window.removeEventListener('beforeunload', save)
+    }
+  }, [])
+
+  // Ao abrir/atualizar: se tinha uma busca salva, refaz ela e volta pra
+  // posição onde a pessoa estava.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    let saved = params.get('q')
+    if (!saved) {
+      try {
+        saved = localStorage.getItem('ta-barato-busca')
+      } catch {
+        saved = null
+      }
+    }
+    if (saved && saved.trim().length >= 2) {
+      try {
+        const y = Number(sessionStorage.getItem('ta-barato-scroll'))
+        if (Number.isFinite(y) && y > 0) pendingRestoreYRef.current = y
+      } catch {
+        // segue sem posição salva
+      }
+      suppressScrollRef.current = true
+      setSearchQuery(saved)
+      runSearch(saved)
+    }
+    // só na abertura da página
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Carrossel "Ofertas agora": rola os cards para o lado.
   function scrollDeals(dir: 1 | -1) {
@@ -649,6 +702,16 @@ export default function App() {
     setSearching(true)
     setCompareFor(compareName ?? null)
     setCompareProduct(product ?? null)
+    // Salva a busca na URL e no navegador: atualizar a página mantém a
+    // pesquisa (e dá pra compartilhar o link já com a busca).
+    try {
+      const url = new URL(window.location.href)
+      url.searchParams.set('q', q)
+      window.history.replaceState(null, '', url)
+      localStorage.setItem('ta-barato-busca', q)
+    } catch {
+      // se o navegador bloquear, a busca funciona do mesmo jeito
+    }
     // Mostra a seção de resultados já no início (com "Buscando nas
     // lojas...") e rola até ela — o usuário vê a busca acontecendo no
     // lugar certo em vez de ficar olhando pro topo da página.
@@ -665,6 +728,15 @@ export default function App() {
       setError(e instanceof Error ? e.message : 'Não consegui buscar agora. Tente de novo.')
     } finally {
       setSearching(false)
+      // Voltando de um atualizar: retorna pro item onde estava. Duas
+      // tentativas porque os produtos ainda podem estar carregando e
+      // mudando a altura da página.
+      const y = pendingRestoreYRef.current
+      if (y !== null) {
+        pendingRestoreYRef.current = null
+        setTimeout(() => window.scrollTo(0, y), 250)
+        setTimeout(() => window.scrollTo(0, y), 1200)
+      }
     }
   }
 
@@ -1045,6 +1117,15 @@ export default function App() {
                   setSearchStores([])
                   setCompareFor(null)
                   setCompareProduct(null)
+                  try {
+                    const url = new URL(window.location.href)
+                    url.searchParams.delete('q')
+                    window.history.replaceState(null, '', url)
+                    localStorage.removeItem('ta-barato-busca')
+                    sessionStorage.removeItem('ta-barato-scroll')
+                  } catch {
+                    // limpa a tela do mesmo jeito
+                  }
                 }}
                 className="rounded-full bg-[var(--pm-surface)] px-3 py-1 text-xs font-semibold text-[var(--pm-muted)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]"
               >
