@@ -228,7 +228,21 @@ export default function App() {
     return () => clearInterval(t)
   }, [loading, hasUnchecked])
 
-  const deals = useMemo(() => products.filter(isDeal), [products])
+  // Completude do card: foto vale mais que preço. Os 51 exemplos originais
+  // nascem sem foto nem preço (a foto só vem numa leitura da loja, e a
+  // Amazon costuma bloquear) — sem este critério eles ocupavam a primeira
+  // página inteira e o site parecia estar "tudo sem foto", mesmo com o
+  // catálogo inteiro com foto logo atrás.
+  const completeness = (p: Product) =>
+    (p.imageUrl ? 2 : 0) + (currentPrice(p) !== null ? 1 : 0)
+
+  const deals = useMemo(
+    () =>
+      products
+        .filter(isDeal)
+        .sort((a, b) => completeness(b) - completeness(a)),
+    [products]
+  )
 
   const trackedUrls = useMemo(
     () => new Set(products.map((p) => normalizeUrl(p.url))),
@@ -246,11 +260,23 @@ export default function App() {
     if (storeFilter !== 'todas') list = list.filter((p) => p.store === storeFilter)
     if (categoryFilter !== 'todas') list = list.filter((p) => (p.category || 'outros') === categoryFilter)
     if (sortBy === 'desconto') {
-      list.sort((a, b) => (discountFromHighest(b) ?? -1) - (discountFromHighest(a) ?? -1))
+      list.sort(
+        (a, b) =>
+          (discountFromHighest(b) ?? -1) - (discountFromHighest(a) ?? -1) ||
+          completeness(b) - completeness(a)
+      )
     } else if (sortBy === 'menor-preco') {
-      list.sort((a, b) => (currentPrice(a) ?? Infinity) - (currentPrice(b) ?? Infinity))
+      list.sort(
+        (a, b) =>
+          (currentPrice(a) ?? Infinity) - (currentPrice(b) ?? Infinity) ||
+          completeness(b) - completeness(a)
+      )
     } else {
-      list.sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
+      list.sort(
+        (a, b) =>
+          +new Date(b.createdAt) - +new Date(a.createdAt) ||
+          completeness(b) - completeness(a)
+      )
     }
     return list
   }, [products, storeFilter, categoryFilter, sortBy])
