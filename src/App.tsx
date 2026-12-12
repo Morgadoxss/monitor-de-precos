@@ -216,6 +216,74 @@ function modelCode(name: string): string | null {
   return tokens[tokens.length - 1]
 }
 
+// Filtros extras: marca e tipo de produto saem do nome do produto
+// (ex.: "Smart TV TCL 65C6K" → marca TCL, tipo TV; "Placa de vídeo MSI
+// RTX 4060" → marca MSI, tipo Placa de vídeo).
+const FILTER_BRANDS: { id: string; label: string }[] = [
+  'tcl', 'samsung', 'lg', 'philips', 'philco', 'aoc', 'hisense', 'toshiba',
+  'sony', 'msi', 'asus', 'gigabyte', 'galax', 'zotac', 'pny', 'logitech',
+  'hyperx', 'redragon', 'razer', 'corsair', 'kingston', 'amd', 'intel',
+  'nvidia', 'apple', 'motorola', 'xiaomi', 'acer', 'dell', 'lenovo', 'hp',
+  'jbl', 'electrolux', 'brastemp', 'consul', 'mondial', 'positivo',
+  'multilaser', 'tramontina', 'philips', 'kian', 'elgin', 'britania',
+  'oster', 'arno', 'cadence', 'midea', 'gree', 'daikin', 'fujitsu'
+]
+  .filter((b, i, arr) => arr.indexOf(b) === i)
+  .map((id) => ({
+    id,
+    label:
+      id.length <= 3
+        ? id.toUpperCase()
+        : id.charAt(0).toUpperCase() + id.slice(1)
+  }))
+
+function normName(s: string): string {
+  return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+}
+
+function productBrand(name: string): string | null {
+  const words = normName(name).split(/[^a-z0-9]+/)
+  return FILTER_BRANDS.find((b) => words.includes(b.id))?.id ?? null
+}
+
+const PRODUCT_TYPES: { id: string; label: string; keywords: string[] }[] = [
+  { id: 'tv', label: 'TV', keywords: ['smart tv', 'televisor'] },
+  { id: 'placa-video', label: 'Placa de vídeo', keywords: ['placa de video', 'rtx', 'gtx', 'radeon rx', 'geforce'] },
+  { id: 'monitor', label: 'Monitor', keywords: ['monitor'] },
+  { id: 'processador', label: 'Processador', keywords: ['processador', 'ryzen', 'core i'] },
+  { id: 'placa-mae', label: 'Placa-mãe', keywords: ['placa-mae', 'placa mae', 'motherboard'] },
+  { id: 'memoria', label: 'Memória RAM', keywords: ['memoria ram', 'memoria ddr', 'ddr4', 'ddr5'] },
+  { id: 'ssd-hd', label: 'SSD / HD', keywords: ['ssd', 'hd externo', 'disco rigido'] },
+  { id: 'fonte', label: 'Fonte', keywords: ['fonte de alimentacao', 'fonte atx', 'fonte 500w', 'fonte 600w', 'fonte 650w', 'fonte 700w', 'fonte 750w', 'fonte 850w'] },
+  { id: 'gabinete', label: 'Gabinete', keywords: ['gabinete'] },
+  { id: 'teclado', label: 'Teclado', keywords: ['teclado'] },
+  { id: 'mouse', label: 'Mouse', keywords: ['mouse'] },
+  { id: 'headset-fone', label: 'Headset / Fone', keywords: ['headset', 'fone de ouvido', 'fone bluetooth', 'airpods', 'earbuds'] },
+  { id: 'console', label: 'Console', keywords: ['playstation', 'ps5', 'xbox', 'nintendo switch'] },
+  { id: 'celular', label: 'Celular', keywords: ['smartphone', 'iphone', 'celular'] },
+  { id: 'notebook', label: 'Notebook', keywords: ['notebook', 'macbook'] },
+  { id: 'air-fryer', label: 'Air fryer', keywords: ['air fryer', 'fritadeira'] },
+  { id: 'geladeira', label: 'Geladeira', keywords: ['geladeira', 'refrigerador'] },
+  { id: 'ar-condicionado', label: 'Ar-condicionado', keywords: ['ar-condicionado', 'ar condicionado'] },
+  { id: 'caixa-som', label: 'Caixa de som', keywords: ['caixa de som', 'soundbar', 'alexa', 'echo dot'] },
+  { id: 'relogio', label: 'Relógio / Smartwatch', keywords: ['smartwatch', 'relogio inteligente'] }
+]
+
+function matchesType(name: string, typeId: string): boolean {
+  const type = PRODUCT_TYPES.find((t) => t.id === typeId)
+  if (!type) return true
+  const n = normName(name)
+  return type.keywords.some((k) => n.includes(k))
+}
+
+const PRICE_RANGES: { id: string; label: string; min: number; max: number }[] = [
+  { id: 'ate-100', label: 'Até R$ 100', min: 0, max: 100 },
+  { id: '100-500', label: 'R$ 100 a 500', min: 100, max: 500 },
+  { id: '500-1000', label: 'R$ 500 a 1.000', min: 500, max: 1000 },
+  { id: '1000-3000', label: 'R$ 1.000 a 3.000', min: 1000, max: 3000 },
+  { id: 'acima-3000', label: 'Acima de R$ 3.000', min: 3000, max: Infinity }
+]
+
 // Logo + nome da loja, pra reconhecer de relance quem está vendendo.
 const STORE_DOMAINS: Record<string, string> = {
   amazon: 'amazon.com.br',
@@ -463,12 +531,19 @@ export default function App() {
 
   const [storeFilter, setStoreFilter] = useState<'todas' | StoreId>('todas')
   const [categoryFilter, setCategoryFilter] = useState<'todas' | CategoryId>('todas')
+  const [brandFilter, setBrandFilter] = useState<string>('todas')
+  const [typeFilter, setTypeFilter] = useState<string>('todos')
+  const [priceFilter, setPriceFilter] = useState<string>('todos')
 
   // Painel de filtros recolhível: as fileiras de loja e categoria ficam
   // dentro do botão "Filtros" em vez de ocuparem linhas no topo.
   const [showFilters, setShowFilters] = useState(false)
   const activeFilterCount =
-    (storeFilter !== 'todas' ? 1 : 0) + (categoryFilter !== 'todas' ? 1 : 0)
+    (storeFilter !== 'todas' ? 1 : 0) +
+    (categoryFilter !== 'todas' ? 1 : 0) +
+    (brandFilter !== 'todas' ? 1 : 0) +
+    (typeFilter !== 'todos' ? 1 : 0) +
+    (priceFilter !== 'todos' ? 1 : 0)
   const [sortBy, setSortBy] = useState<'desconto' | 'menor-preco' | 'recentes'>('desconto')
 
   const [manualPrice, setManualPrice] = useState<Record<string, string>>({})
@@ -665,10 +740,46 @@ export default function App() {
     return CATEGORY_IDS.filter((c) => seen.has(c))
   }, [products])
 
+  // Marcas e tipos que realmente existem no catálogo, com contagem —
+  // as opções mudam conforme loja/categoria escolhidas.
+  const brandOptions = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const p of products) {
+      if (storeFilter !== 'todas' && p.store !== storeFilter) continue
+      if (categoryFilter !== 'todas' && (p.category || 'outros') !== categoryFilter) continue
+      const brand = productBrand(p.name)
+      if (brand) counts.set(brand, (counts.get(brand) ?? 0) + 1)
+    }
+    return FILTER_BRANDS.filter((b) => counts.has(b.id))
+      .map((b) => ({ ...b, count: counts.get(b.id)! }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 24)
+  }, [products, storeFilter, categoryFilter])
+
+  const typeOptions = useMemo(
+    () =>
+      PRODUCT_TYPES.map((t) => ({
+        ...t,
+        count: products.filter((p) => matchesType(p.name, t.id)).length
+      })).filter((t) => t.count > 0),
+    [products]
+  )
+
   const visible = useMemo(() => {
     let list = [...products]
     if (storeFilter !== 'todas') list = list.filter((p) => p.store === storeFilter)
     if (categoryFilter !== 'todas') list = list.filter((p) => (p.category || 'outros') === categoryFilter)
+    if (brandFilter !== 'todas') list = list.filter((p) => productBrand(p.name) === brandFilter)
+    if (typeFilter !== 'todos') list = list.filter((p) => matchesType(p.name, typeFilter))
+    if (priceFilter !== 'todos') {
+      const range = PRICE_RANGES.find((r) => r.id === priceFilter)
+      if (range) {
+        list = list.filter((p) => {
+          const cur = currentPrice(p)
+          return cur !== null && cur >= range.min && cur < range.max
+        })
+      }
+    }
     if (sortBy === 'desconto') {
       list.sort(
         (a, b) =>
@@ -689,7 +800,7 @@ export default function App() {
       )
     }
     return list
-  }, [products, storeFilter, categoryFilter, sortBy])
+  }, [products, storeFilter, categoryFilter, brandFilter, typeFilter, priceFilter, sortBy])
 
   async function runSearch(query: string, compareName?: string | null, product?: Product | null) {
     const q = query.trim()
@@ -1383,6 +1494,102 @@ export default function App() {
                   </button>
                 ))}
               </div>
+
+              <p className="mb-2 mt-4 text-xs font-bold text-[var(--pm-text)]">Tipo de produto</p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => setTypeFilter('todos')}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
+                    typeFilter === 'todos'
+                      ? 'bg-[var(--pm-accent)] text-[var(--pm-on-accent)]'
+                      : 'bg-[var(--pm-surface)] text-[var(--pm-muted)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]'
+                  }`}
+                >
+                  Todos
+                </button>
+                {typeOptions.map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => setTypeFilter(t.id)}
+                    className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
+                      typeFilter === t.id
+                        ? 'bg-[var(--pm-accent)] text-[var(--pm-on-accent)]'
+                        : 'bg-[var(--pm-surface)] text-[var(--pm-muted)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]'
+                    }`}
+                  >
+                    {t.label} ({t.count})
+                  </button>
+                ))}
+              </div>
+
+              <p className="mb-2 mt-4 text-xs font-bold text-[var(--pm-text)]">Marca</p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => setBrandFilter('todas')}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
+                    brandFilter === 'todas'
+                      ? 'bg-[var(--pm-accent)] text-[var(--pm-on-accent)]'
+                      : 'bg-[var(--pm-surface)] text-[var(--pm-muted)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]'
+                  }`}
+                >
+                  Todas
+                </button>
+                {brandOptions.map((b) => (
+                  <button
+                    key={b.id}
+                    onClick={() => setBrandFilter(b.id)}
+                    className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
+                      brandFilter === b.id
+                        ? 'bg-[var(--pm-accent)] text-[var(--pm-on-accent)]'
+                        : 'bg-[var(--pm-surface)] text-[var(--pm-muted)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]'
+                    }`}
+                  >
+                    {b.label} ({b.count})
+                  </button>
+                ))}
+              </div>
+
+              <p className="mb-2 mt-4 text-xs font-bold text-[var(--pm-text)]">Faixa de preço</p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => setPriceFilter('todos')}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
+                    priceFilter === 'todos'
+                      ? 'bg-[var(--pm-accent)] text-[var(--pm-on-accent)]'
+                      : 'bg-[var(--pm-surface)] text-[var(--pm-muted)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]'
+                  }`}
+                >
+                  Todos os preços
+                </button>
+                {PRICE_RANGES.map((r) => (
+                  <button
+                    key={r.id}
+                    onClick={() => setPriceFilter(r.id)}
+                    className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold sm:px-3 sm:py-1.5 sm:text-xs ${
+                      priceFilter === r.id
+                        ? 'bg-[var(--pm-accent)] text-[var(--pm-on-accent)]'
+                        : 'bg-[var(--pm-surface)] text-[var(--pm-muted)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]'
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+
+              {activeFilterCount > 0 && (
+                <button
+                  onClick={() => {
+                    setStoreFilter('todas')
+                    setCategoryFilter('todas')
+                    setBrandFilter('todas')
+                    setTypeFilter('todos')
+                    setPriceFilter('todos')
+                  }}
+                  className="mt-4 rounded-full bg-[var(--pm-accent)] px-4 py-1.5 text-xs font-extrabold text-[var(--pm-on-accent)] hover:bg-[var(--pm-accent2)]"
+                >
+                  Limpar todos os filtros ({visible.length} produtos)
+                </button>
+              )}
             </div>
           )}
 
