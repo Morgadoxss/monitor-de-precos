@@ -741,8 +741,38 @@ function modelTier(name: string, tokens: string[]): number {
   return tier
 }
 
+// Relevância: quantos termos da busca o nome realmente casa. Termo de
+// modelo (com número) vale muito mais que termo comum — numa busca pelo
+// nome inteiro de uma TV, os termos genéricos (smart, 4k, google) casam
+// com qualquer TV, e era o menor preço que decidia: o modelo exato
+// afundava atrás de outras TVs mais baratas.
+function relevanceScore(name: string, tokens: string[]): number {
+  const words = normalizeSearchText(name)
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length > 0)
+  if (words.length === 0) return 0
+  const modelTokens = tokens.filter((t) => t.length >= 2 && /\d/.test(t))
+  let score = 0
+  for (const t of tokens) {
+    const hit = words.some((w) => w === t || (/\d/.test(w) && w.includes(t)))
+    if (!hit) continue
+    score += modelTokens.includes(t) ? 10 : 1
+  }
+  // Acessório que cita o modelo não fica na frente do produto que É o
+  // modelo (a menos que a busca seja pelo acessório).
+  const isAccessory = words.some((w) => ACCESSORY_WORDS.includes(w))
+  const wantsAccessory = tokens.some((t) => ACCESSORY_WORDS.includes(t))
+  if (isAccessory && !wantsAccessory && modelTokens.length > 0) {
+    score = Math.min(score, 5)
+  }
+  return score
+}
+
 function sortSearchResults(results: SearchResult[], tokens: string[]): SearchResult[] {
   return [...results].sort((a, b) => {
+    const sa = relevanceScore(a.name, tokens)
+    const sb = relevanceScore(b.name, tokens)
+    if (sa !== sb) return sb - sa
     const ta = modelTier(a.name, tokens)
     const tb = modelTier(b.name, tokens)
     if (ta !== tb) return ta - tb

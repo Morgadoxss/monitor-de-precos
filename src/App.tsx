@@ -53,6 +53,65 @@ function cleanSearchName(name: string): string {
     .trim()
 }
 
+// "Ver em outras lojas": buscar pelo nome inteiro do produto traz outras
+// TVs/produtos parecidos na frente (a loja entende os termos genéricos —
+// Smart, 4K, Google TV — e o modelo exato afunda na lista). O que
+// identifica o produto é marca + código do modelo (ex.: "TCL 65C6K",
+// "MSI RTX 4060"), então a comparação busca só isso.
+const COMPARE_BRANDS = [
+  'tcl', 'samsung', 'lg', 'philips', 'philco', 'aoc', 'hisense', 'toshiba',
+  'sony', 'msi', 'asus', 'gigabyte', 'logitech', 'hyperx', 'redragon',
+  'kingston', 'amd', 'intel', 'nvidia', 'apple', 'motorola', 'xiaomi',
+  'acer', 'dell', 'lenovo', 'hp', 'jbl', 'philips', 'electrolux',
+  'brastemp', 'consul', 'mondial', 'philco', 'positivo', 'multilaser'
+]
+// Termos de especificação que parecem código mas não identificam o modelo.
+const COMPARE_SPEC = /^(4k|8k|uhd|fhd|fullhd|led|oled|qled|miniled|wifi|hdmi|usb|bluetooth|hdr10|dolby|google|android|smart|tv|\d+(hz|gb|tb|mb|w|v|mah|mp|pol|polegadas?|bits?|rpm|ml|l|kg|cm|mm))$/
+
+function compareQuery(name: string): string {
+  const cleaned = cleanSearchName(name)
+  const tokens = cleaned
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length > 0)
+  const brand = tokens.find((t) => COMPARE_BRANDS.includes(t))
+  // Código do modelo: mistura de letra+número (65c6k, a400, g502, ls03h)
+  // ou número puro de 3+ dígitos (4060), fora especificações (120hz, 16gb).
+  const models: string[] = []
+  tokens.forEach((t, i) => {
+    if (COMPARE_SPEC.test(t)) return
+    const isCode = /[a-z]/.test(t) && /\d/.test(t) && t.length >= 3
+    const isNumberModel = /^\d{3,}$/.test(t) && !/^(19|20)\d{2}$/.test(t)
+    if (!isCode && !isNumberModel) return
+    // "RTX 4060": a palavrinha antes do número faz parte do modelo.
+    if (isNumberModel && i > 0 && /^[a-z]{2,5}$/.test(tokens[i - 1]) && !COMPARE_SPEC.test(tokens[i - 1])) {
+      const pair = `${tokens[i - 1]} ${t}`
+      if (!models.includes(pair)) models.push(pair)
+      return
+    }
+    if (!models.includes(t)) models.push(t)
+  })
+  // O modelo costuma vir no fim do nome; códigos maiores são mais
+  // específicos (65c6k > c6k). Fica com os 2 melhores.
+  const best = models
+    .map((m, i) => ({ m, score: m.replace(/ /g, '').length * 10 + i }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 2)
+    .map((x) => x.m)
+  const parts = [brand, ...best].filter(
+    (p, i, arr): p is string => !!p && arr.indexOf(p) === i
+  )
+  if (parts.length > 0 && best.length > 0) return parts.join(' ').toUpperCase()
+  // Sem código no nome (ex.: "Smart TV Samsung 43 The Frame"): marca +
+  // palavras que distinguem o produto, sem os termos genéricos.
+  const words = tokens.filter(
+    (t) => t.length >= 2 && !COMPARE_SPEC.test(t) && !['de', 'com', 'para', 'e', 'a', 'o'].includes(t)
+  )
+  return words.slice(0, 4).join(' ') || cleaned
+}
+
 function Sparkline({ points }: { points: { price: number; checkedAt: string }[] }) {
   if (points.length < 2) {
     return <p className="text-xs text-[var(--pm-muted)]">Sem histórico suficiente para o gráfico ainda.</p>
@@ -105,6 +164,208 @@ function ProductImage({ src, name, compact }: { src?: string | null; name: strin
       onError={() => setFailed(true)}
       className={`${compact ? 'h-24' : 'h-32'} w-full rounded-[10px] bg-[var(--pm-photo)] object-contain p-2`}
     />
+  )
+}
+
+// Logo + nome da loja, pra reconhecer de relance quem está vendendo.
+const STORE_DOMAINS: Record<string, string> = {
+  amazon: 'amazon.com.br',
+  americanas: 'americanas.com.br',
+  carrefour: 'carrefour.com.br',
+  magalu: 'magazineluiza.com.br',
+  'casas-bahia': 'casasbahia.com.br',
+  ponto: 'ponto.com.br',
+  extra: 'extra.com.br',
+  kabum: 'kabum.com.br',
+  pichau: 'pichau.com.br',
+  'mercado-livre': 'mercadolivre.com.br',
+  shopee: 'shopee.com.br'
+}
+
+function StoreBadge({ store, label, big }: { store: string; label: string; big?: boolean }) {
+  const domain = STORE_DOMAINS[store]
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full bg-[var(--pm-surface2)] font-extrabold text-[var(--pm-text)] ${
+        big ? 'px-3 py-1.5 text-sm' : 'px-2 py-0.5 text-xs'
+      }`}
+    >
+      {domain && (
+        <img
+          src={`https://www.google.com/s2/favicons?domain=${domain}&sz=64`}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className={`${big ? 'h-5 w-5' : 'h-4 w-4'} rounded-[4px] bg-white object-contain p-[1px]`}
+        />
+      )}
+      {label}
+    </span>
+  )
+}
+
+// Lojas que bloqueiam a leitura automática de preço: entram na comparação
+// como atalho pra busca direto nelas (sem preço inventado).
+const EXTRA_STORES: { id: string; label: string; searchUrl: (q: string, slug: string) => string }[] = [
+  { id: 'magalu', label: 'Magalu', searchUrl: (q) => `https://www.magazineluiza.com.br/busca/${encodeURIComponent(q)}/` },
+  { id: 'casas-bahia', label: 'Casas Bahia', searchUrl: (_q, slug) => `https://www.casasbahia.com.br/${slug}-busca/b` },
+  { id: 'ponto', label: 'Ponto', searchUrl: (_q, slug) => `https://www.ponto.com.br/${slug}-busca/b` },
+  { id: 'extra', label: 'Extra', searchUrl: (_q, slug) => `https://www.extra.com.br/${slug}-busca/b` },
+  { id: 'kabum', label: 'KaBuM!', searchUrl: (_q, slug) => `https://www.kabum.com.br/busca/${slug}` },
+  { id: 'pichau', label: 'Pichau', searchUrl: (q) => `https://www.pichau.com.br/search?q=${encodeURIComponent(q)}` },
+  { id: 'mercado-livre', label: 'Mercado Livre', searchUrl: (_q, slug) => `https://lista.mercadolivre.com.br/${slug}` },
+  { id: 'shopee', label: 'Shopee', searchUrl: (q) => `https://shopee.com.br/search?keyword=${encodeURIComponent(q)}` }
+]
+
+// Painel de comparação de um produto específico: quem vende e por quanto
+// (gráfico de barras por loja), menor/maior preço já visto, preço atual,
+// gráfico do histórico e atalhos pra buscar em mais lojas.
+function ComparePanel({
+  product,
+  results,
+  query,
+  searching
+}: {
+  product: Product
+  results: SearchResult[]
+  query: string
+  searching: boolean
+}) {
+  const cur = currentPrice(product)
+  const low = lowestPrice(product)
+  const high = highestPrice(product)
+  // Oferta mais barata de cada loja que vende o produto.
+  const byStore = new Map<string, SearchResult>()
+  for (const r of results) {
+    if (r.price === null) continue
+    const prev = byStore.get(r.store)
+    if (!prev || (prev.price !== null && r.price < prev.price)) byStore.set(r.store, r)
+  }
+  const offers = [...byStore.values()].sort((a, b) => (a.price ?? 0) - (b.price ?? 0))
+  const cheapest = offers.length > 0 ? offers[0] : null
+  const maxOffer = offers.length > 0 ? Math.max(...offers.map((o) => o.price ?? 0)) : 0
+  const slug = query
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  const stats: { label: string; value: number | null }[] = [
+    { label: 'Preço atual', value: cur },
+    { label: 'Menor já visto', value: low },
+    { label: 'Maior já visto', value: high },
+    { label: 'Menor nas lojas agora', value: cheapest?.price ?? null }
+  ]
+  return (
+    <div className="mb-4 rounded-[10px] border-2 border-[var(--pm-accent)] bg-[var(--pm-surface)] p-3 sm:p-4">
+      <div className="flex gap-3">
+        <div className="w-24 shrink-0 sm:w-32">
+          <ProductImage src={product.imageUrl} name={product.name} compact />
+        </div>
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-wide text-[var(--pm-muted)]">
+            Comparando este produto
+          </p>
+          <h3 className="line-clamp-3 font-extrabold leading-snug text-[var(--pm-text)]">
+            {cleanSearchName(product.name)}
+          </h3>
+          <div className="mt-1.5">
+            <StoreBadge store={product.store} label={STORE_LABELS[product.store] ?? product.store} />
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.label} className="rounded-[10px] bg-[var(--pm-surface2)] px-3 py-2">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--pm-muted)]">{s.label}</p>
+            <p className="text-lg font-extrabold text-[var(--pm-price)]">
+              {s.value !== null ? formatBRL(s.value) : '—'}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {product.history.length >= 2 ? (
+        <div className="mt-3">
+          <p className="mb-1 text-xs font-bold text-[var(--pm-text)]">
+            Histórico de preço ({product.history.length} registros)
+          </p>
+          <Sparkline points={product.history} />
+        </div>
+      ) : (
+        <p className="mt-3 text-xs text-[var(--pm-muted)]">
+          Histórico ainda curto ({product.history.length} registro) — o gráfico aparece conforme o
+          preço for verificado de novo.
+        </p>
+      )}
+
+      <p className="mb-2 mt-4 text-sm font-extrabold text-[var(--pm-text)]">
+        Quem está vendendo{searching ? ' — buscando nas lojas...' : ''}
+      </p>
+      {offers.length === 0 && !searching ? (
+        <p className="text-sm text-[var(--pm-muted)]">
+          Nenhuma loja com preço lido agora. Tenta as outras lojas abaixo.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {offers.map((o) => (
+            <a
+              key={o.store}
+              href={o.url}
+              target="_blank"
+              rel="noreferrer"
+              className={`block rounded-[10px] border p-2.5 hover:bg-[var(--pm-surface2)] ${
+                cheapest && o.store === cheapest.store
+                  ? 'border-2 border-[var(--pm-accent)]'
+                  : 'border-[var(--pm-border)]'
+              }`}
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <StoreBadge store={o.store} label={STORE_LABELS[o.store] ?? o.store} big />
+                {cheapest && o.store === cheapest.store && (
+                  <span className="rounded-full bg-[var(--pm-badge)] px-2 py-0.5 text-xs font-extrabold text-[var(--pm-badge-text)]">
+                    MENOR PREÇO
+                  </span>
+                )}
+                <span className="ml-auto text-xl font-extrabold text-[var(--pm-price)]">
+                  {o.price !== null ? formatBRL(o.price) : '—'}
+                </span>
+              </div>
+              {/* Barra do preço em relação à loja mais cara */}
+              <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[var(--pm-surface2)]">
+                <div
+                  className="h-full rounded-full bg-[var(--pm-accent)]"
+                  style={{
+                    width: `${maxOffer > 0 ? Math.max(12, ((o.price ?? 0) / maxOffer) * 100) : 0}%`
+                  }}
+                />
+              </div>
+              <p className="mt-1.5 line-clamp-1 text-xs text-[var(--pm-muted)]">{o.name}</p>
+            </a>
+          ))}
+        </div>
+      )}
+
+      <p className="mb-2 mt-4 text-sm font-extrabold text-[var(--pm-text)]">Buscar em mais lojas</p>
+      <p className="mb-2 text-xs text-[var(--pm-muted)]">
+        Essas lojas bloqueiam a leitura automática de preço, então o botão abre a busca do produto
+        direto nelas.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {EXTRA_STORES.map((s) => (
+          <a
+            key={s.id}
+            href={s.searchUrl(query, slug)}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-full ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]"
+          >
+            <StoreBadge store={s.id} label={s.label} big />
+          </a>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -162,6 +423,7 @@ export default function App() {
   const [searchStores, setSearchStores] = useState<SearchStoreStatus[]>([])
   const [searchedQuery, setSearchedQuery] = useState<string | null>(null)
   const [compareFor, setCompareFor] = useState<string | null>(null)
+  const [compareProduct, setCompareProduct] = useState<Product | null>(null)
 
   // Ordenação dos resultados da busca: relevância (a ordem do servidor —
   // modelo exato primeiro, depois menor preço), menor ou maior preço.
@@ -277,7 +539,7 @@ export default function App() {
     return list
   }, [products, storeFilter, categoryFilter, sortBy])
 
-  async function runSearch(query: string, compareName?: string | null) {
+  async function runSearch(query: string, compareName?: string | null, product?: Product | null) {
     const q = query.trim()
     if (q.length < 2) {
       setError('Digite ao menos 2 letras para buscar.')
@@ -287,6 +549,7 @@ export default function App() {
     setNotice(null)
     setSearching(true)
     setCompareFor(compareName ?? null)
+    setCompareProduct(product ?? null)
     // Mostra a seção de resultados já no início (com "Buscando nas
     // lojas...") e rola até ela — o usuário vê a busca acontecendo no
     // lugar certo em vez de ficar olhando pro topo da página.
@@ -328,9 +591,11 @@ export default function App() {
   }
 
   function handleCompare(p: Product) {
-    const q = cleanSearchName(p.name)
+    // Marca + modelo (ex.: "TCL 65C6K"), não o nome inteiro — senão as
+    // lojas devolvem produtos parecidos e o exato afunda na lista.
+    const q = compareQuery(p.name)
     setSearchQuery(q)
-    runSearch(q, p.name)
+    runSearch(q, p.name, p)
   }
 
   async function handleAdd(e: React.FormEvent) {
@@ -697,6 +962,7 @@ export default function App() {
                   setSearchResults([])
                   setSearchStores([])
                   setCompareFor(null)
+                  setCompareProduct(null)
                 }}
                 className="rounded-full bg-[var(--pm-surface)] px-3 py-1 text-xs font-semibold text-[var(--pm-muted)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]"
               >
@@ -730,10 +996,21 @@ export default function App() {
               ))}
             </p>
 
+            {compareProduct && (
+              <ComparePanel
+                product={compareProduct}
+                results={searchResults}
+                query={searchedQuery}
+                searching={searching}
+              />
+            )}
+
             {searching ? (
-              <p className="rounded-[10px] border border-dashed border-[var(--pm-border)] bg-[var(--pm-surface)] p-6 text-center text-sm text-[var(--pm-muted)]">
-                Buscando nas lojas...
-              </p>
+              compareProduct ? null : (
+                <p className="rounded-[10px] border border-dashed border-[var(--pm-border)] bg-[var(--pm-surface)] p-6 text-center text-sm text-[var(--pm-muted)]">
+                  Buscando nas lojas...
+                </p>
+              )
             ) : searchResults.length === 0 ? (
               <p className="rounded-[10px] border border-dashed border-[var(--pm-border)] bg-[var(--pm-surface)] p-6 text-center text-sm text-[var(--pm-muted)]">
                 Nenhum resultado com preço encontrado para essa busca. Tente outro termo.
@@ -760,9 +1037,7 @@ export default function App() {
                         </h3>
                       </div>
                       <div className="mt-1 flex flex-wrap gap-1">
-                        <span className="rounded-full bg-[var(--pm-surface2)] px-2 py-0.5 text-xs font-bold text-[var(--pm-text)]">
-                          {STORE_LABELS[r.store] ?? r.store}
-                        </span>
+                        <StoreBadge store={r.store} label={STORE_LABELS[r.store] ?? r.store} />
                         {isCheapest && (
                           <span className="rounded-full bg-[var(--pm-badge)] px-2 py-0.5 text-xs font-bold text-[var(--pm-badge-text)]">
                             Menor preço
