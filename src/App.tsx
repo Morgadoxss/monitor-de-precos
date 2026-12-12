@@ -786,9 +786,12 @@ export default function App() {
   // O selo "Menor preço" é o menor preço entre TODOS os resultados — a
   // lista agora ordena primeiro pelo modelo exato, então o primeiro
   // resultado nem sempre é o mais barato.
-  // Selo "Menor preço": acessório (cabo, moldura, controle...) não conta,
-  // senão o selo vai parar num cabo de R$ 92 no meio das TVs.
-  const priced = searchResults
+  // Selo "Menor preço": é o menor entre o que foi realmente pesquisado
+  // (modelo exato). Acessório (cabo, moldura...) e similar mais barato
+  // não contam — senão o selo vai parar num cabo de R$ 92 ou numa TV
+  // menor no meio das C6K.
+  const exactPriced = searchResults.filter((r) => isExactSearchResult(r.name, searchedQuery))
+  const priced = (exactPriced.length > 0 ? exactPriced : searchResults)
     .filter((r) => !isAccessoryName(r.name))
     .map((r) => r.price)
     .filter((p): p is number => p !== null)
