@@ -168,8 +168,19 @@ export default function App() {
   type SearchSort = 'relevancia' | 'menor-preco' | 'maior-preco'
   const [searchSort, setSearchSort] = useState<SearchSort>('relevancia')
   const [monitoringUrl, setMonitoringUrl] = useState<string | null>(null)
-  const searchRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLElement>(null)
   const dealsRef = useRef<HTMLDivElement>(null)
+  // Contador de buscas: dispara a rolagem até os resultados a cada busca,
+  // mesmo repetindo o mesmo termo.
+  const [searchNonce, setSearchNonce] = useState(0)
+
+  // Ao buscar, a página desce sozinha até os resultados. Sem isso, no
+  // celular a tela ficava no topo (cabeçalho + ofertas) e os resultados
+  // nasciam escondidos abaixo — parecia que a busca não levava ao produto.
+  useEffect(() => {
+    if (searchNonce === 0) return
+    searchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [searchNonce])
 
   // Carrossel "Ofertas agora": rola os cards para o lado.
   function scrollDeals(dir: 1 | -1) {
@@ -276,12 +287,18 @@ export default function App() {
     setNotice(null)
     setSearching(true)
     setCompareFor(compareName ?? null)
+    // Mostra a seção de resultados já no início (com "Buscando nas
+    // lojas...") e rola até ela — o usuário vê a busca acontecendo no
+    // lugar certo em vez de ficar olhando pro topo da página.
+    setSearchResults([])
+    setSearchStores([])
+    setSearchedQuery(q)
+    setSearchNonce((n) => n + 1)
     try {
       const r = await searchProducts(q)
       setSearchResults(r.results)
       setSearchStores(r.stores)
       setSearchedQuery(r.query)
-      searchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não consegui buscar agora. Tente de novo.')
     } finally {
@@ -623,9 +640,13 @@ export default function App() {
                     key={p.id}
                     className="w-[78%] shrink-0 snap-start rounded-[10px] border-2 border-[var(--pm-accent)] bg-[var(--pm-surface)] p-3 sm:w-[300px] lg:w-[320px]"
                   >
-                    <ProductImage src={p.imageUrl} name={p.name} />
+                    <a href={p.url} target="_blank" rel="noreferrer" aria-label={`Ver ${p.name} na loja`}>
+                      <ProductImage src={p.imageUrl} name={p.name} />
+                    </a>
                     <h3 className="mt-2 line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-[var(--pm-text)]">
-                      {p.name}
+                      <a href={p.url} target="_blank" rel="noreferrer" className="hover:underline">
+                        {p.name}
+                      </a>
                     </h3>
                     <div className="mt-1 flex flex-wrap items-center gap-1">
                       <span className="rounded-full bg-[var(--pm-surface2)] px-2 py-0.5 text-xs font-bold text-[var(--pm-muted)]">
@@ -727,10 +748,15 @@ export default function App() {
                       key={`${r.store}-${r.url}`}
                       className="rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface)] p-2"
                     >
-                      <ProductImage src={r.imageUrl} name={r.name} compact />
+                      {/* Foto e título clicáveis: levam direto ao produto na loja */}
+                      <a href={r.url} target="_blank" rel="noreferrer" aria-label={`Ver ${r.name} na loja`}>
+                        <ProductImage src={r.imageUrl} name={r.name} compact />
+                      </a>
                       <div className="mt-2 flex items-start justify-between gap-2">
                         <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-bold leading-snug text-[var(--pm-text)]">
-                          {r.name}
+                          <a href={r.url} target="_blank" rel="noreferrer" className="hover:underline">
+                            {r.name}
+                          </a>
                         </h3>
                       </div>
                       <div className="mt-1 flex flex-wrap gap-1">
@@ -996,10 +1022,14 @@ export default function App() {
                         deal ? 'border-2 border-[var(--pm-accent)]' : 'border border-[var(--pm-border)]'
                       }`}
                     >
-                      <ProductImage src={p.imageUrl} name={p.name} compact />
+                      <a href={p.url} target="_blank" rel="noreferrer" aria-label={`Ver ${p.name} na loja`}>
+                        <ProductImage src={p.imageUrl} name={p.name} compact />
+                      </a>
                       <div className="mt-2 flex items-start justify-between gap-2">
                         <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-bold leading-snug text-[var(--pm-text)]">
-                          {p.name}
+                          <a href={p.url} target="_blank" rel="noreferrer" className="hover:underline">
+                            {p.name}
+                          </a>
                         </h3>
                         {deal && (
                           <span className="shrink-0 rounded-full bg-[var(--pm-badge)] px-2 py-1 text-xs font-extrabold text-[var(--pm-badge-text)]">
