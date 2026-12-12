@@ -234,9 +234,41 @@ function ComparePanel({
   const cur = currentPrice(product)
   const low = lowestPrice(product)
   const high = highestPrice(product)
+  // Só entra no painel quem vende ESTE produto: nome casando com todos os
+  // termos da comparação (marca + modelo) e sem ser acessório. Sem isso,
+  // o "menor preço" do painel era um cabo de R$ 92 no lugar da TV.
+  const norm = (s: string) =>
+    s
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+  const queryTokens = norm(query).split(/[^a-z0-9]+/).filter((t) => t.length > 0)
+  const ACCESSORY = [
+    'controle', 'remoto', 'capa', 'pelicula', 'suporte', 'cabo', 'adaptador',
+    'carregador', 'pilha', 'protetor', 'moldura', 'cord', 'compativel'
+  ]
+  const isExact = (r: SearchResult) => {
+    const words = norm(r.name).split(/[^a-z0-9]+/).filter((t) => t.length > 0)
+    if (words.some((w) => ACCESSORY.includes(w))) return false
+    return queryTokens.every((t) =>
+      words.some((w) => w === t || (/\d/.test(w) && w.includes(t)))
+    )
+  }
+  let exactResults = results.filter(isExact)
+  if (exactResults.length === 0) {
+    // Sem casamento completo, fica com quem casa o código do modelo.
+    const modelTokens = queryTokens.filter((t) => /\d/.test(t))
+    exactResults = results.filter((r) => {
+      const words = norm(r.name).split(/[^a-z0-9]+/).filter((t) => t.length > 0)
+      if (words.some((w) => ACCESSORY.includes(w))) return false
+      return modelTokens.length > 0 && modelTokens.every((t) =>
+        words.some((w) => w === t || (/\d/.test(w) && w.includes(t)))
+      )
+    })
+  }
   // Oferta mais barata de cada loja que vende o produto.
   const byStore = new Map<string, SearchResult>()
-  for (const r of results) {
+  for (const r of exactResults) {
     if (r.price === null) continue
     const prev = byStore.get(r.store)
     if (!prev || (prev.price !== null && r.price < prev.price)) byStore.set(r.store, r)
@@ -709,7 +741,21 @@ export default function App() {
   // O selo "Menor preço" é o menor preço entre TODOS os resultados — a
   // lista agora ordena primeiro pelo modelo exato, então o primeiro
   // resultado nem sempre é o mais barato.
+  // Selo "Menor preço": acessório (cabo, moldura, controle...) não conta,
+  // senão o selo vai parar num cabo de R$ 92 no meio das TVs.
+  const ACCESSORY_WORDS = [
+    'controle', 'remoto', 'capa', 'pelicula', 'suporte', 'cabo', 'adaptador',
+    'carregador', 'pilha', 'protetor', 'moldura', 'cord', 'compativel'
+  ]
   const priced = searchResults
+    .filter((r) => {
+      const words = r.name
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .split(/[^a-z0-9]+/)
+      return !words.some((w) => ACCESSORY_WORDS.includes(w))
+    })
     .map((r) => r.price)
     .filter((p): p is number => p !== null)
   const cheapestPrice = priced.length > 0 ? Math.min(...priced) : null
