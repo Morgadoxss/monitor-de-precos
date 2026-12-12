@@ -235,8 +235,8 @@ function StoreBadge({ store, label, big }: { store: string; label: string; big?:
   const domain = STORE_DOMAINS[store]
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full bg-[var(--pm-surface2)] font-extrabold text-[var(--pm-text)] ${
-        big ? 'px-3 py-1.5 text-sm' : 'px-2 py-0.5 text-xs'
+      className={`inline-flex items-center gap-1.5 rounded-full bg-[var(--pm-surface2)] font-extrabold text-[var(--pm-text)] ring-1 ring-[var(--pm-border)] ${
+        big ? 'px-3.5 py-2 text-base' : 'px-2.5 py-1 text-sm'
       }`}
     >
       {domain && (
@@ -245,7 +245,7 @@ function StoreBadge({ store, label, big }: { store: string; label: string; big?:
           alt=""
           loading="lazy"
           referrerPolicy="no-referrer"
-          className={`${big ? 'h-5 w-5' : 'h-4 w-4'} rounded-[4px] bg-white object-contain p-[1px]`}
+          className={`${big ? 'h-6 w-6' : 'h-5 w-5'} rounded-[5px] bg-white object-contain p-[1px]`}
         />
       )}
       {label}
@@ -990,8 +990,8 @@ export default function App() {
                         {p.name}
                       </a>
                     </h3>
-                    <div className="mt-1 flex flex-wrap items-center gap-1">
-                      <StoreBadge store={p.store} label={STORE_LABELS[p.store] ?? p.store} />
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <StoreBadge store={p.store} label={STORE_LABELS[p.store] ?? p.store} big />
                       {isTargetDeal && (
                         <span className="rounded-full bg-[var(--pm-badge)] px-2 py-0.5 text-xs font-extrabold text-[var(--pm-badge-text)]">
                           OFERTA!
@@ -1342,10 +1342,8 @@ export default function App() {
                           </span>
                         )}
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-1">
-                        <span className="rounded-full bg-[var(--pm-surface2)] px-2 py-0.5 text-xs font-bold text-[var(--pm-text)]">
-                          {STORE_LABELS[p.store] ?? p.store}
-                        </span>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                        <StoreBadge store={p.store} label={STORE_LABELS[p.store] ?? p.store} />
                         <span className="rounded-full bg-[var(--pm-surface2)] px-2 py-0.5 text-xs font-semibold text-[var(--pm-muted)]">
                           {CATEGORY_LABELS[p.category || 'outros']}
                         </span>
