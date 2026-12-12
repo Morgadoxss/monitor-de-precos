@@ -564,13 +564,42 @@ export default function App() {
   const completeness = (p: Product) =>
     (p.imageUrl ? 2 : 0) + (currentPrice(p) !== null ? 1 : 0)
 
-  const deals = useMemo(
-    () =>
-      products
-        .filter(isDeal)
-        .sort((a, b) => completeness(b) - completeness(a)),
-    [products]
-  )
+  // "Ofertas agora": primeiro quem bateu o preço-alvo; depois completa o
+  // carrossel até 40 opções pra arrastar — melhores descontos e preços do
+  // catálogo, misturando as categorias pra não virar 40 teclados seguidos.
+  const deals = useMemo(() => {
+    const targetDeals = products
+      .filter(isDeal)
+      .sort((a, b) => completeness(b) - completeness(a))
+    const seen = new Set(targetDeals.map((p) => p.id))
+    const fill = products
+      .filter((p) => !seen.has(p.id) && p.imageUrl && currentPrice(p) !== null)
+      .sort(
+        (a, b) =>
+          (discountFromHighest(b) ?? 0) - (discountFromHighest(a) ?? 0) ||
+          (currentPrice(a) ?? Infinity) - (currentPrice(b) ?? Infinity)
+      )
+    const byCategory = new Map<string, Product[]>()
+    for (const p of fill) {
+      const cat = p.category || 'outros'
+      if (!byCategory.has(cat)) byCategory.set(cat, [])
+      byCategory.get(cat)!.push(p)
+    }
+    const mixed: Product[] = []
+    let round = 0
+    while (mixed.length < fill.length) {
+      let added = false
+      for (const list of byCategory.values()) {
+        if (list[round]) {
+          mixed.push(list[round])
+          added = true
+        }
+      }
+      if (!added) break
+      round++
+    }
+    return [...targetDeals, ...mixed].slice(0, 40)
+  }, [products])
 
   const trackedUrls = useMemo(
     () => new Set(products.map((p) => normalizeUrl(p.url))),
@@ -912,7 +941,7 @@ export default function App() {
                 Ofertas agora ({deals.length})
               </h2>
               <p className="text-sm text-[var(--pm-muted)]">
-                Estes produtos estão no preço-alvo ou abaixo dele:
+                No preço-alvo e os melhores preços do catálogo — arrasta pro lado:
               </p>
               <div className="ml-auto hidden gap-2 sm:flex">
                 <button
@@ -941,9 +970,11 @@ export default function App() {
             >
               {deals.map((p) => {
                 const cur = currentPrice(p)
-                const target = p.targetPrice!
+                const target = p.targetPrice
+                const isTargetDeal = isDeal(p)
+                const disc = discountFromHighest(p)
                 const belowPct =
-                  cur !== null && target > 0 && cur < target
+                  cur !== null && target !== null && target > 0 && cur < target
                     ? Math.round(((target - cur) / target) * 100)
                     : 0
                 return (
@@ -960,15 +991,20 @@ export default function App() {
                       </a>
                     </h3>
                     <div className="mt-1 flex flex-wrap items-center gap-1">
-                      <span className="rounded-full bg-[var(--pm-surface2)] px-2 py-0.5 text-xs font-bold text-[var(--pm-muted)]">
-                        {STORE_LABELS[p.store] ?? p.store}
-                      </span>
-                      <span className="rounded-full bg-[var(--pm-badge)] px-2 py-0.5 text-xs font-extrabold text-[var(--pm-badge-text)]">
-                        OFERTA!
-                      </span>
+                      <StoreBadge store={p.store} label={STORE_LABELS[p.store] ?? p.store} />
+                      {isTargetDeal && (
+                        <span className="rounded-full bg-[var(--pm-badge)] px-2 py-0.5 text-xs font-extrabold text-[var(--pm-badge-text)]">
+                          OFERTA!
+                        </span>
+                      )}
                       {belowPct > 0 && (
                         <span className="rounded-full bg-[var(--pm-surface2)] px-2 py-0.5 text-xs font-bold text-[var(--pm-text)]">
                           {belowPct}% abaixo da meta
+                        </span>
+                      )}
+                      {!isTargetDeal && disc !== null && disc > 0 && (
+                        <span className="rounded-full bg-[var(--pm-badge)] px-2 py-0.5 text-xs font-extrabold text-[var(--pm-badge-text)]">
+                          -{Math.round(disc)}%
                         </span>
                       )}
                     </div>
@@ -976,7 +1012,7 @@ export default function App() {
                       {cur !== null ? formatBRL(cur) : 'Preço não lido ainda'}
                     </p>
                     <p className="mt-1 text-xs text-[var(--pm-muted)]">
-                      Meta: {formatBRL(target)}
+                      {target !== null ? `Meta: ${formatBRL(target)}` : 'Menor preço já visto'}
                       {lowestPrice(p) !== null && lowestPrice(p) !== cur
                         ? ` · Menor já visto: ${formatBRL(lowestPrice(p)!)}`
                         : ''}
