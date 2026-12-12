@@ -169,22 +169,7 @@ export default function App() {
   const [searchSort, setSearchSort] = useState<SearchSort>('relevancia')
   const [monitoringUrl, setMonitoringUrl] = useState<string | null>(null)
   const searchRef = useRef<HTMLDivElement>(null)
-  const storeChipsRef = useRef<HTMLDivElement>(null)
-  const categoryChipsRef = useRef<HTMLDivElement>(null)
   const dealsRef = useRef<HTMLDivElement>(null)
-
-  // As linhas de filtros rolam na horizontal no celular — mantém o chip
-  // do filtro ativo sempre visível na linha.
-  useEffect(() => {
-    storeChipsRef.current
-      ?.querySelector('[data-active="true"]')
-      ?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
-  }, [storeFilter, showFilters])
-  useEffect(() => {
-    categoryChipsRef.current
-      ?.querySelector('[data-active="true"]')
-      ?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
-  }, [categoryFilter, showFilters])
 
   // Carrossel "Ofertas agora": rola os cards para o lado.
   function scrollDeals(dir: 1 | -1) {
@@ -930,10 +915,8 @@ export default function App() {
           {showFilters && (
             <div className="mb-4 rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface)] p-3">
               <p className="mb-2 text-xs font-bold text-[var(--pm-text)]">Loja</p>
-              <div
-                ref={storeChipsRef}
-                className="no-scrollbar -mx-1 mb-3 flex flex-nowrap gap-2 overflow-x-auto px-1 pb-1"
-              >
+              {/* Chips quebram pra baixo (várias linhas), sem rolar pro lado */}
+              <div className="mb-3 flex flex-wrap gap-2">
                 <button
                   onClick={() => setStoreFilter('todas')}
                   data-active={storeFilter === 'todas' ? 'true' : undefined}
@@ -961,10 +944,7 @@ export default function App() {
                 ))}
               </div>
               <p className="mb-2 text-xs font-bold text-[var(--pm-text)]">Categoria</p>
-              <div
-                ref={categoryChipsRef}
-                className="no-scrollbar -mx-1 flex flex-nowrap gap-2 overflow-x-auto px-1 pb-1"
-              >
+              <div className="flex flex-wrap gap-2">
                 <button
                   onClick={() => setCategoryFilter('todas')}
                   data-active={categoryFilter === 'todas' ? 'true' : undefined}
