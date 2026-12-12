@@ -273,6 +273,23 @@ function matchesType(name: string, typeId: string): boolean {
   const type = PRODUCT_TYPES.find((t) => t.id === typeId)
   if (!type) return true
   const n = normName(name)
+  // Acessório não é o produto: controle remoto de TV não entra em "TV".
+  if (isAccessoryName(name)) return false
+  // Notebook/PC que cita a placa não é placa avulsa.
+  if (
+    typeId === 'placa-video' &&
+    !n.includes('placa de video') &&
+    /(notebook|pc gamer|computador|desktop)/.test(n)
+  ) {
+    return false
+  }
+  if (
+    typeId === 'processador' &&
+    !n.includes('processador') &&
+    /(notebook|pc gamer|computador|desktop)/.test(n)
+  ) {
+    return false
+  }
   return type.keywords.some((k) => n.includes(k))
 }
 
