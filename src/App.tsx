@@ -901,20 +901,37 @@ export default function App() {
               Produtos monitorados ({products.length})
             </h2>
             <div className="ml-auto flex flex-wrap gap-2">
+              {/* Botão de filtros bem destacado (preenchido, igual ao
+                  "Buscar") — antes era discreto demais e passava batido */}
               <button
                 type="button"
                 onClick={() => setShowFilters((v) => !v)}
                 aria-expanded={showFilters}
-                className="flex items-center gap-1.5 rounded-[7px] border border-[var(--pm-border)] bg-[var(--pm-surface)] px-3 py-1.5 text-sm font-bold text-[var(--pm-text)] hover:bg-[var(--pm-surface2)]"
+                className="flex items-center gap-2 rounded-[10px] bg-[var(--pm-accent)] px-4 py-2 text-sm font-extrabold text-[var(--pm-on-accent)] shadow-sm hover:bg-[var(--pm-accent2)]"
               >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  strokeWidth={2.2}
+                  stroke="currentColor"
+                  className="h-4 w-4"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M3 5.25h18M6.75 12h10.5M10.5 18.75h3"
+                  />
+                </svg>
                 Filtros
                 {storeFilter !== 'todas' && (
-                  <span className="font-semibold text-[var(--pm-muted)]">
+                  <span className="font-semibold opacity-70">
                     · {STORE_LABELS[storeFilter]}
                   </span>
                 )}
                 {activeFilterCount > 0 && (
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--pm-accent)] text-[11px] font-extrabold text-[var(--pm-on-accent)]">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--pm-on-accent)] text-[11px] font-extrabold text-[var(--pm-accent)]">
                     {activeFilterCount}
                   </span>
                 )}
