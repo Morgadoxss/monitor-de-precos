@@ -460,13 +460,6 @@ export default function App() {
   const PAGE_SIZE = 60
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE)
 
-  const [name, setName] = useState('')
-  const [store, setStore] = useState<StoreId>('amazon')
-  const [url, setUrl] = useState('')
-  const [target, setTarget] = useState('')
-  const [category, setCategory] = useState<CategoryId>('outros')
-  const [imageUrl, setImageUrl] = useState('')
-  const [adding, setAdding] = useState(false)
 
   const [storeFilter, setStoreFilter] = useState<'todas' | StoreId>('todas')
   const [categoryFilter, setCategoryFilter] = useState<'todas' | CategoryId>('todas')
@@ -674,44 +667,6 @@ export default function App() {
     setSearchQuery(q)
     runSearch(q, p.name, p)
   }
-
-  async function handleAdd(e: React.FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setNotice(null)
-    const targetPrice = target.trim() === '' ? null : Number(target.replace(',', '.'))
-    if (targetPrice !== null && (!Number.isFinite(targetPrice) || targetPrice <= 0)) {
-      setError('O preço-alvo deve ser um número maior que zero.')
-      return
-    }
-    setAdding(true)
-    try {
-      const p = await addProduct({
-        name: name.trim(),
-        store,
-        url: url.trim(),
-        targetPrice,
-        category,
-        imageUrl: imageUrl.trim() === '' ? null : imageUrl.trim()
-      })
-      setProducts((prev) => [p, ...prev])
-      setName('')
-      setUrl('')
-      setTarget('')
-      setCategory('outros')
-      setImageUrl('')
-      setNotice('Produto adicionado! O preço e a foto estão sendo buscados agora — atualize a página em alguns segundos.')
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não consegui adicionar o produto.')
-    } finally {
-      setAdding(false)
-    }
-  }
-
-  // Zera a paginação quando muda o filtro/ordenação.
-  useEffect(() => {
-    setVisibleLimit(PAGE_SIZE)
-  }, [storeFilter, categoryFilter, sortBy])
 
   async function handleCheckAll() {
     setChecking(true)
@@ -1191,98 +1146,6 @@ export default function App() {
             )}
           </section>
         )}
-
-        <section className="mb-8 rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface)] p-4 sm:p-5">
-          <h2 className="mb-1 text-lg font-extrabold text-[var(--pm-text)]">Adicionar produto por link</h2>
-          <p className="mb-3 text-sm text-[var(--pm-muted)]">
-            Achou um produto fora da busca? Cole o link dele aqui para monitorar.
-          </p>
-          <form onSubmit={handleAdd} className="grid gap-3 md:grid-cols-2">
-            <label className="block text-sm font-medium text-[var(--pm-text)]">
-              Nome do produto
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                placeholder="Ex.: SSD Kingston A400 480GB"
-                className="mt-1 w-full rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-3 py-2 text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none"
-              />
-            </label>
-            <label className="block text-sm font-medium text-[var(--pm-text)]">
-              Loja
-              <select
-                value={store}
-                onChange={(e) => setStore(e.target.value as StoreId)}
-                className="mt-1 w-full rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-3 py-2 text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none"
-              >
-                {STORE_IDS.map((s) => (
-                  <option key={s} value={s}>
-                    {STORE_LABELS[s]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm font-medium text-[var(--pm-text)] md:col-span-2">
-              Link do produto
-              <input
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                required
-                type="url"
-                placeholder="Cole aqui o link do produto na loja"
-                className="mt-1 w-full rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-3 py-2 text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none"
-              />
-            </label>
-            <label className="block text-sm font-medium text-[var(--pm-text)]">
-              Preço-alvo (opcional)
-              <input
-                value={target}
-                onChange={(e) => setTarget(e.target.value)}
-                inputMode="decimal"
-                placeholder="Ex.: 250 — avise quando chegar a esse valor"
-                className="mt-1 w-full rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-3 py-2 text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none"
-              />
-            </label>
-            <label className="block text-sm font-medium text-[var(--pm-text)]">
-              Categoria
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value as CategoryId)}
-                className="mt-1 w-full rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-3 py-2 text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none"
-              >
-                {CATEGORY_IDS.map((c) => (
-                  <option key={c} value={c}>
-                    {CATEGORY_LABELS[c]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm font-medium text-[var(--pm-text)] md:col-span-2">
-              Link da foto (opcional)
-              <input
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                type="url"
-                placeholder="Cole o link de uma imagem do produto — se vazio, o site tenta buscar a foto na loja"
-                className="mt-1 w-full rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-3 py-2 text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none"
-              />
-            </label>
-            <div className="flex items-end">
-              <button
-                type="submit"
-                disabled={adding}
-                className="rounded-[7.5px] bg-[var(--pm-accent)] px-4 py-2 text-sm font-bold text-[var(--pm-on-accent)] hover:bg-[var(--pm-accent2)] disabled:opacity-50"
-              >
-                {adding ? 'Adicionando...' : 'Adicionar e monitorar'}
-              </button>
-            </div>
-          </form>
-          <p className="mt-3 text-xs text-[var(--pm-muted)]">
-            Dica: use o link da página do produto, não da busca. Só entram no site lojas que
-            permitem a leitura automática de preço e foto. Se a leitura falhar, o site mostra o
-            aviso e você pode registrar o preço manualmente.
-          </p>
-        </section>
 
         <section>
           <div className="mb-3 flex flex-wrap items-center gap-2">
