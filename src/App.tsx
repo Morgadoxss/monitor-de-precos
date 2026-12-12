@@ -146,6 +146,56 @@ function Sparkline({ points }: { points: { price: number; checkedAt: string }[] 
   )
 }
 
+// Produto salvo (coração, igual ao Buscapé): fica guardado no navegador
+// e aparece na seção "Seus produtos salvos".
+type SavedItem = {
+  url: string
+  name: string
+  store: string
+  price: number | null
+  imageUrl: string | null
+  savedAt: number
+}
+
+function HeartButton({
+  saved,
+  onToggle,
+  name
+}: {
+  saved: boolean
+  onToggle: () => void
+  name: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        onToggle()
+      }}
+      aria-label={saved ? `Remover ${name} dos salvos` : `Salvar ${name}`}
+      title={saved ? 'Remover dos salvos' : 'Salvar produto'}
+      className="absolute right-2 top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-[var(--pm-surface)] shadow ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]"
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill={saved ? '#e11d48' : 'none'}
+        stroke={saved ? '#e11d48' : 'currentColor'}
+        strokeWidth={1.8}
+        className="h-5 w-5 text-[var(--pm-text)]"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"
+        />
+      </svg>
+    </button>
+  )
+}
+
 function ProductImage({ src, name, compact }: { src?: string | null; name: string; compact?: boolean }) {
   const [failed, setFailed] = useState(false)
   if (!src || failed) {
@@ -533,6 +583,30 @@ function ComparePanel({
 
 export default function App() {
   const [products, setProducts] = useState<Product[]>([])
+
+  // Produtos salvos no coração — guardados no navegador da pessoa.
+  const [savedItems, setSavedItems] = useState<SavedItem[]>(() => {
+    try {
+      const raw = localStorage.getItem('ta-barato-salvos')
+      return raw ? (JSON.parse(raw) as SavedItem[]) : []
+    } catch {
+      return []
+    }
+  })
+  const savedUrls = useMemo(() => new Set(savedItems.map((s) => s.url)), [savedItems])
+  function toggleSaved(item: Omit<SavedItem, 'savedAt'>) {
+    setSavedItems((prev) => {
+      const next = prev.some((s) => s.url === item.url)
+        ? prev.filter((s) => s.url !== item.url)
+        : [{ ...item, savedAt: Date.now() }, ...prev]
+      try {
+        localStorage.setItem('ta-barato-salvos', JSON.stringify(next))
+      } catch {
+        // sem storage, vale só nesta visita
+      }
+      return next
+    })
+  }
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -1180,8 +1254,15 @@ export default function App() {
                 return (
                   <article
                     key={p.id}
-                    className="w-[78%] shrink-0 snap-start rounded-[10px] border-2 border-[var(--pm-accent)] bg-[var(--pm-surface)] p-3 sm:w-[300px] lg:w-[320px]"
+                    className="relative w-[78%] shrink-0 snap-start rounded-[10px] border-2 border-[var(--pm-accent)] bg-[var(--pm-surface)] p-3 sm:w-[300px] lg:w-[320px]"
                   >
+                    <HeartButton
+                      saved={savedUrls.has(p.url)}
+                      name={p.name}
+                      onToggle={() =>
+                        toggleSaved({ url: p.url, name: p.name, store: p.store, price: cur, imageUrl: p.imageUrl })
+                      }
+                    />
                     <a href={p.url} target="_blank" rel="noreferrer" aria-label={`Ver ${p.name} na loja`}>
                       <ProductImage src={p.imageUrl} name={p.name} />
                     </a>
@@ -1231,6 +1312,59 @@ export default function App() {
             </div>
           </section>
         )}
+
+        <section className="mb-8">
+          <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 className="text-xl font-extrabold text-[var(--pm-text)]">
+              Seus produtos salvos ({savedItems.length})
+            </h2>
+            <p className="text-sm text-[var(--pm-muted)]">
+              Toque no coração de um produto pra ele ficar aqui.
+            </p>
+          </div>
+          {savedItems.length === 0 ? (
+            <p className="rounded-[10px] border border-dashed border-[var(--pm-border)] bg-[var(--pm-surface)] p-6 text-center text-sm text-[var(--pm-muted)]">
+              Nenhum produto salvo ainda. Toque no ♡ no canto de um card pra salvar.
+            </p>
+          ) : (
+            <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-4 pb-2">
+              {savedItems.map((s) => {
+                const live = products.find((p) => p.url === s.url)
+                const price = live ? currentPrice(live) : s.price
+                return (
+                  <article
+                    key={s.url}
+                    className="relative w-[78%] shrink-0 snap-start rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface)] p-3 sm:w-[300px] lg:w-[320px]"
+                  >
+                    <HeartButton saved name={s.name} onToggle={() => toggleSaved(s)} />
+                    <a href={s.url} target="_blank" rel="noreferrer" aria-label={`Ver ${s.name} na loja`}>
+                      <ProductImage src={s.imageUrl} name={s.name} />
+                    </a>
+                    <h3 className="mt-2 line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-[var(--pm-text)]">
+                      <a href={s.url} target="_blank" rel="noreferrer" className="hover:underline">
+                        {s.name}
+                      </a>
+                    </h3>
+                    <div className="mt-2">
+                      <StoreBadge store={s.store} label={STORE_LABELS[s.store as StoreId] ?? s.store} big />
+                    </div>
+                    <p className="mt-2 text-2xl font-extrabold text-[var(--pm-price)]">
+                      {price !== null ? formatBRL(price) : 'Preço não lido ainda'}
+                    </p>
+                    <a
+                      href={s.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2 block rounded-[7.5px] bg-[var(--pm-accent)] px-3 py-1.5 text-center text-sm font-bold text-[var(--pm-on-accent)] hover:bg-[var(--pm-accent2)]"
+                    >
+                      Ver na loja
+                    </a>
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </section>
 
         {searchedQuery !== null && (
           <section ref={searchRef} className="mb-8 scroll-mt-28 sm:scroll-mt-40">
@@ -1331,8 +1465,15 @@ export default function App() {
                         </h3>
                       )}
                     <article
-                      className="rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface)] p-2"
+                      className="relative rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface)] p-2"
                     >
+                      <HeartButton
+                        saved={savedUrls.has(r.url)}
+                        name={r.name}
+                        onToggle={() =>
+                          toggleSaved({ url: r.url, name: r.name, store: r.store, price: r.price, imageUrl: r.imageUrl })
+                        }
+                      />
                       {/* Foto e título clicáveis: levam direto ao produto na loja */}
                       <a href={r.url} target="_blank" rel="noreferrer" aria-label={`Ver ${r.name} na loja`}>
                         <ProductImage src={r.imageUrl} name={r.name} compact />
@@ -1628,10 +1769,17 @@ export default function App() {
                   return (
                     <article
                       key={p.id}
-                      className={`rounded-[10px] bg-[var(--pm-surface)] p-2 ${
+                      className={`relative rounded-[10px] bg-[var(--pm-surface)] p-2 ${
                         deal ? 'border-2 border-[var(--pm-accent)]' : 'border border-[var(--pm-border)]'
                       }`}
                     >
+                      <HeartButton
+                        saved={savedUrls.has(p.url)}
+                        name={p.name}
+                        onToggle={() =>
+                          toggleSaved({ url: p.url, name: p.name, store: p.store, price: cur, imageUrl: p.imageUrl })
+                        }
+                      />
                       <a href={p.url} target="_blank" rel="noreferrer" aria-label={`Ver ${p.name} na loja`}>
                         <ProductImage src={p.imageUrl} name={p.name} compact />
                       </a>
