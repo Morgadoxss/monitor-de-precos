@@ -278,8 +278,8 @@ function matchesType(name: string, typeId: string): boolean {
   // Notebook/PC que cita a placa não é placa avulsa.
   if (
     typeId === 'placa-video' &&
-    !n.includes('placa de video') &&
-    /(notebook|pc gamer|computador|desktop)/.test(n)
+    (/(notebook|pc gamer|computador|desktop|processador)/.test(n) &&
+      !n.trimStart().startsWith('placa de video'))
   ) {
     return false
   }
