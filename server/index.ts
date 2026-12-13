@@ -640,10 +640,58 @@ async function checkList(
   saveStore(store)
 }
 
+// ---------- verificação automática contínua ----------
+// Promoção pode ser instantânea: a cada 5 minutos verifica um lote de
+// 50 produtos (prioridade: sem preço, com preço-alvo, depois os mais
+// antigos sem verificação). Com 3.229 produtos, o rodízio completo leva
+// ~5-6 horas — é o ritmo mais rápido sem tomar bloqueio das lojas
+// (verificar tudo de uma vez travaria o servidor e a Amazon barra).
+const AUTO_CHECK_INTERVAL_MS = 5 * 60 * 1000
+const AUTO_CHECK_BATCH = 50
+let autoCheckRunning = false
+let autoCheckLastRunAt: string | null = null
+let autoCheckLastCount = 0
+
+async function autoCheckBatch(): Promise<void> {
+  if (autoCheckRunning) return
+  autoCheckRunning = true
+  try {
+    const sorted = [...store.products].sort((a, b) => {
+      const rank = (p: Product) =>
+        p.history.length === 0 ? 0 : p.targetPrice !== null ? 1 : 2
+      return (
+        rank(a) - rank(b) ||
+        (a.lastCheckedAt ?? '').localeCompare(b.lastCheckedAt ?? '')
+      )
+    })
+    const batch = sorted.slice(0, AUTO_CHECK_BATCH)
+    await checkList(batch)
+    autoCheckLastRunAt = new Date().toISOString()
+    autoCheckLastCount = batch.length
+    console.log(
+      `Verificação automática: ${batch.length} produtos às ${autoCheckLastRunAt}`
+    )
+  } catch {
+    // um lote com erro não pode matar o verificador
+  } finally {
+    autoCheckRunning = false
+  }
+}
+
 // ---------- API ----------
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, products: store.products.length })
+  res.json({
+    ok: true,
+    products: store.products.length,
+    autoCheck: {
+      everyMinutes: AUTO_CHECK_INTERVAL_MS / 60000,
+      batch: AUTO_CHECK_BATCH,
+      lastRunAt: autoCheckLastRunAt,
+      lastCount: autoCheckLastCount,
+      running: autoCheckRunning
+    }
+  })
 })
 
 // ---------- busca também no catálogo do site ----------
@@ -1009,4 +1057,11 @@ app.listen(PORT, () => {
         .catch(() => {})
     }, 8000)
   }
+  // Verificação automática contínua a cada 5 minutos (lote de 50).
+  setTimeout(() => {
+    autoCheckBatch().catch(() => {})
+    setInterval(() => {
+      autoCheckBatch().catch(() => {})
+    }, AUTO_CHECK_INTERVAL_MS)
+  }, 30_000)
 })
