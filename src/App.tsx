@@ -1086,7 +1086,7 @@ export default function App() {
         <div className="mx-auto max-w-6xl px-3 pb-2 pt-2 sm:px-4 sm:pb-3 sm:pt-4">
           <div className="flex items-center justify-between gap-2 sm:gap-3">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6.5px] bg-[var(--pm-accent)] text-base font-extrabold text-[var(--pm-on-accent)] sm:h-10 sm:w-10 sm:text-lg">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6.5px] bg-[#2563EB] text-base font-extrabold text-white sm:h-10 sm:w-10 sm:text-lg">
                 R$
               </span>
               <div className="min-w-0">
