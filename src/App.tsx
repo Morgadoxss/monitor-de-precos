@@ -1917,9 +1917,22 @@ export default function App() {
         </section>
 
         <footer className="mt-10 border-t border-[var(--pm-border)] pt-4 text-center text-xs text-[var(--pm-muted)]">
-          O Tá Barato? busca os preços nas lojas e mostra os alertas aqui no site. Se a
-          leitura automática falhar, o site avisa e você pode registrar o preço manualmente.
-          Preços exibidos são os informados pelas lojas no momento da verificação.
+          <p>
+            <strong>Tá Barato?</strong> ·{' '}
+            <a
+              href="https://github.com/Morgadoxss"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold hover:underline"
+            >
+              © 2026 Guilherme Broggio Sousa (Morgadoxss)
+            </a>
+          </p>
+          <p className="mt-1">
+            O Tá Barato? busca os preços nas lojas e mostra os alertas aqui no site. Se a
+            leitura automática falhar, o site avisa e você pode registrar o preço manualmente.
+            Preços exibidos são os informados pelas lojas no momento da verificação.
+          </p>
         </footer>
       </main>
     </div>

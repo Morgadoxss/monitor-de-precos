@@ -1,5 +1,9 @@
 # Tá Barato?
 
+> Projeto desenvolvido por **Guilherme Broggio Sousa** ([@Morgadoxss](https://github.com/Morgadoxss)) · Site no ar: https://monitor-de-precos-k6j7.onrender.com
+
+Eu criei o Tá Barato? para acompanhar preço de eletrônico sem ficar abrindo loja por loja: busco o produto uma vez, comparo as lojas e deixo o site vigiando até cair no preço que eu quero pagar.
+
 Comparador de preços estilo Buscapé + monitor de preços de eletrônicos e qualquer
 produto. **Busque qualquer produto** e veja o preço nas lojas ao mesmo tempo, com o
 menor preço em destaque — e toque em **Monitorar** para acompanhar o preço dele de
@@ -153,3 +157,7 @@ Render atualizar o site sozinho.
 ## Stack
 
 React + Vite + TypeScript + Tailwind no frontend; Node + Express no servidor.
+
+## Autor
+
+Desenvolvido por **Guilherme Broggio Sousa** ([@Morgadoxss](https://github.com/Morgadoxss)), estudante de Análise e Desenvolvimento de Sistemas (UMC) em Suzano/SP.
