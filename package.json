@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Tá Barato? — comparador e monitor de preços de eletrônicos e produtos (Amazon, Americanas e Carrefour), com histórico e alertas de oferta",
   "author": "Guilherme Broggio Sousa (Morgadoxss)",
-  "homepage": "https://monitor-de-precos-k6j7.onrender.com",
+  "homepage": "https://morgadoxss.github.io/monitor-de-precos/",
   "dependencies": {
     "@types/express": "4.17.21",
     "@types/node": "22.9.0",

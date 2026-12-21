@@ -1,10 +1,49 @@
 import { Product, SearchResult, SearchStoreStatus } from '../shared/types'
+import {
+  addManualPriceLocal,
+  addProductLocal,
+  checkAllLocal,
+  checkProductLocal,
+  deleteProductLocal,
+  listProductsLocal,
+  searchProductsLocal
+} from './localApi'
 
-async function req<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) }
-  })
+let forceLocal =
+  typeof window !== 'undefined' && window.location.hostname.endsWith('.github.io')
+
+function isApiUnreachable(res: Response): boolean {
+  const ct = res.headers.get('content-type') || ''
+  if (res.status === 405 || res.status === 501 || res.status === 502 || res.status === 503 || res.status === 504) {
+    return true
+  }
+  if (!ct.toLowerCase().includes('application/json')) {
+    return true
+  }
+  return false
+}
+
+async function req<T>(url: string, init?: RequestInit, fallback?: () => Promise<T>): Promise<T> {
+  if (forceLocal && fallback) {
+    return fallback()
+  }
+  let res: Response
+  try {
+    res = await fetch(url, {
+      ...init,
+      headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) }
+    })
+  } catch {
+    if (fallback) {
+      forceLocal = true
+      return fallback()
+    }
+    throw new Error('Erro ao falar com o servidor.')
+  }
+  if (isApiUnreachable(res) && fallback) {
+    forceLocal = true
+    return fallback()
+  }
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
     throw new Error((data as { error?: string }).error || 'Erro ao falar com o servidor.')
@@ -13,7 +52,9 @@ async function req<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export async function listProducts(): Promise<Product[]> {
-  const data = await req<{ products: Product[] }>('/api/products')
+  const data = await req<{ products: Product[] }>('/api/products', undefined, async () => ({
+    products: await listProductsLocal()
+  }))
   return data.products
 }
 
@@ -23,7 +64,9 @@ export async function searchProducts(q: string): Promise<{
   stores: SearchStoreStatus[]
 }> {
   return req<{ query: string; results: SearchResult[]; stores: SearchStoreStatus[] }>(
-    `/api/search?q=${encodeURIComponent(q)}`
+    `/api/search?q=${encodeURIComponent(q)}`,
+    undefined,
+    () => searchProductsLocal(q)
   )
 }
 
@@ -35,19 +78,27 @@ export async function addProduct(input: {
   category?: string
   imageUrl?: string | null
 }): Promise<Product> {
-  const data = await req<{ product: Product }>('/api/products', {
-    method: 'POST',
-    body: JSON.stringify(input)
-  })
+  const data = await req<{ product: Product }>(
+    '/api/products',
+    {
+      method: 'POST',
+      body: JSON.stringify(input)
+    },
+    async () => ({ product: await addProductLocal(input) })
+  )
   return data.product
 }
 
 export async function deleteProduct(id: string): Promise<void> {
-  await req(`/api/products/${id}`, { method: 'DELETE' })
+  await req(`/api/products/${id}`, { method: 'DELETE' }, () => deleteProductLocal(id))
 }
 
 export async function checkProduct(id: string): Promise<Product> {
-  const data = await req<{ product: Product }>(`/api/products/${id}/check`, { method: 'POST' })
+  const data = await req<{ product: Product }>(
+    `/api/products/${id}/check`,
+    { method: 'POST' },
+    async () => ({ product: await checkProductLocal(id) })
+  )
   return data.product
 }
 
@@ -55,16 +106,24 @@ export async function checkAll(
   limit = 50,
   fresh = false
 ): Promise<{ checked: number; remaining: number; total: number }> {
-  return req<{ checked: number; remaining: number; total: number }>('/api/check', {
-    method: 'POST',
-    body: JSON.stringify({ limit, fresh })
-  })
+  return req<{ checked: number; remaining: number; total: number }>(
+    '/api/check',
+    {
+      method: 'POST',
+      body: JSON.stringify({ limit, fresh })
+    },
+    () => checkAllLocal(limit, fresh)
+  )
 }
 
 export async function addManualPrice(id: string, price: number): Promise<Product> {
-  const data = await req<{ product: Product }>(`/api/products/${id}/price`, {
-    method: 'POST',
-    body: JSON.stringify({ price })
-  })
+  const data = await req<{ product: Product }>(
+    `/api/products/${id}/price`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ price })
+    },
+    async () => ({ product: await addManualPriceLocal(id, price) })
+  )
   return data.product
 }
