@@ -583,6 +583,7 @@ function ComparePanel({
 
 export default function App() {
   const [products, setProducts] = useState<Product[]>([])
+  const isDemoCatalog = products.some((p) => p.example)
 
   // Produtos salvos no coração — guardados no navegador da pessoa.
   const [savedItems, setSavedItems] = useState<SavedItem[]>(() => {
@@ -1197,6 +1198,13 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-4 sm:py-6">
+        {isDemoCatalog && (
+          <div className="mb-4 rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-4 py-3 text-sm text-[var(--pm-text)]">
+            <strong>Demonstração — catálogo de exemplo.</strong>{' '}
+            Os produtos e preços abaixo são dados de demonstração para mostrar como o
+            comparador funciona; confira o preço atual na loja antes de comprar.
+          </div>
+        )}
         {error && (
           <div className="mb-4 rounded-[10px] border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-800 dark:text-red-200">
             {error}
@@ -1212,7 +1220,7 @@ export default function App() {
           <section className="mb-8">
             <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h2 className="text-xl font-extrabold text-[var(--pm-text)]">
-                Ofertas agora ({deals.length})
+                {isDemoCatalog ? 'Ofertas do catálogo de demonstração' : 'Ofertas agora'} ({deals.length})
               </h2>
               <p className="text-sm text-[var(--pm-muted)]">
                 No preço-alvo e os melhores preços do catálogo — arrasta pro lado:
@@ -1260,7 +1268,7 @@ export default function App() {
                       saved={savedUrls.has(p.url)}
                       name={p.name}
                       onToggle={() =>
-                        toggleSaved({ url: p.url, name: p.name, store: p.store, price: cur, imageUrl: p.imageUrl })
+                        toggleSaved({ url: p.url, name: p.name, store: p.store, price: cur, imageUrl: p.imageUrl ?? null })
                       }
                     />
                     <a href={p.url} target="_blank" rel="noreferrer" aria-label={`Ver ${p.name} na loja`}>
@@ -1268,7 +1276,7 @@ export default function App() {
                     </a>
                     <h3 className="mt-2 line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-[var(--pm-text)]">
                       <a href={p.url} target="_blank" rel="noreferrer" className="hover:underline">
-                        {p.name}
+                        {cleanSearchName(p.name)}
                       </a>
                     </h3>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -1342,7 +1350,7 @@ export default function App() {
                     </a>
                     <h3 className="mt-2 line-clamp-2 min-h-[2.5rem] font-bold leading-snug text-[var(--pm-text)]">
                       <a href={s.url} target="_blank" rel="noreferrer" className="hover:underline">
-                        {s.name}
+                        {cleanSearchName(s.name)}
                       </a>
                     </h3>
                     <div className="mt-2">
@@ -1481,7 +1489,7 @@ export default function App() {
                       <div className="mt-2 flex items-start justify-between gap-2">
                         <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-bold leading-snug text-[var(--pm-text)]">
                           <a href={r.url} target="_blank" rel="noreferrer" className="hover:underline">
-                            {r.name}
+                            {cleanSearchName(r.name)}
                           </a>
                         </h3>
                       </div>
@@ -1777,7 +1785,7 @@ export default function App() {
                         saved={savedUrls.has(p.url)}
                         name={p.name}
                         onToggle={() =>
-                          toggleSaved({ url: p.url, name: p.name, store: p.store, price: cur, imageUrl: p.imageUrl })
+                          toggleSaved({ url: p.url, name: p.name, store: p.store, price: cur, imageUrl: p.imageUrl ?? null })
                         }
                       />
                       <a href={p.url} target="_blank" rel="noreferrer" aria-label={`Ver ${p.name} na loja`}>
@@ -1786,7 +1794,7 @@ export default function App() {
                       <div className="mt-2 flex items-start justify-between gap-2">
                         <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-bold leading-snug text-[var(--pm-text)]">
                           <a href={p.url} target="_blank" rel="noreferrer" className="hover:underline">
-                            {p.name}
+                            {cleanSearchName(p.name)}
                           </a>
                         </h3>
                         {deal && (
@@ -1802,7 +1810,7 @@ export default function App() {
                         </span>
                         {p.example && (
                           <span className="rounded-full bg-[var(--pm-surface2)] px-2 py-0.5 text-xs font-semibold text-[var(--pm-muted)]">
-                            Exemplo
+                            Demonstração
                           </span>
                         )}
                         {p.targetPrice !== null && !deal && (
@@ -1830,7 +1838,9 @@ export default function App() {
                         Menor preço já visto: {low !== null ? formatBRL(low) : '—'}
                         {high !== null && high !== low ? ` · Maior: ${formatBRL(high)}` : ''}
                         <br />
-                        Última verificação: {timeAgo(p.lastCheckedAt)}
+                        {p.example
+                          ? 'Dados de demonstração'
+                          : `Última verificação: ${timeAgo(p.lastCheckedAt)}`}
                       </p>
 
                       {p.lastError && (
