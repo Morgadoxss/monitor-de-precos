@@ -14,11 +14,50 @@ import {
 } from '../shared/types'
 
 import { SEED_DEFS } from './seedData'
+import { assertSafePublicUrl, fetchSafePublicUrl } from './safeFetch'
 
 const app = express()
 const PORT = Number(process.env.PORT || 3000)
 
 app.use(express.json({ limit: '1mb' }))
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  next()
+})
+
+const MAX_HISTORY_POINTS = 180
+const rateBuckets = new Map<string, { count: number; resetAt: number }>()
+
+function checkRateLimit(key: string, maxRequests: number, windowMs: number): boolean {
+  const now = Date.now()
+  if (rateBuckets.size > 500) {
+    for (const [k, b] of rateBuckets.entries()) {
+      if (now > b.resetAt) rateBuckets.delete(k)
+    }
+  }
+  const bucket = rateBuckets.get(key)
+  if (!bucket || now > bucket.resetAt) {
+    rateBuckets.set(key, { count: 1, resetAt: now + windowMs })
+    return true
+  }
+  if (bucket.count >= maxRequests) return false
+  bucket.count += 1
+  return true
+}
+
+function getClientIp(req: express.Request): string {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()
+  return fwd || req.socket.remoteAddress || 'unknown'
+}
+
+function pushPricePoint(p: Product, point: PricePoint): void {
+  p.history.push(point)
+  if (p.history.length > MAX_HISTORY_POINTS) {
+    p.history = p.history.slice(-MAX_HISTORY_POINTS)
+  }
+}
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', '..', 'data')
 const DATA_FILE = path.join(DATA_DIR, 'store.json')
@@ -72,7 +111,9 @@ function loadStore(): StoreData {
 
 function saveStore(data: StoreData): void {
   fs.mkdirSync(DATA_DIR, { recursive: true })
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8')
+  const tmpFile = `${DATA_FILE}.${process.pid}.${Date.now()}.tmp`
+  fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2), 'utf8')
+  fs.renameSync(tmpFile, DATA_FILE)
 }
 
 let store: StoreData = loadStore()
@@ -97,23 +138,19 @@ const BATCH_RETRY_DELAYS_MS = [5_000, 15_000]
 const AMAZON_GAP_MS = 4000
 
 async function fetchText(url: string): Promise<{ status: number; text: string }> {
-  const ctrl = new AbortController()
-  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS)
-  try {
-    const res = await fetch(url, {
-      signal: ctrl.signal,
+  const res = await fetchSafePublicUrl(
+    url,
+    {
       headers: {
         'User-Agent': UA,
         Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8'
-      },
-      redirect: 'follow'
-    })
-    const text = await res.text()
-    return { status: res.status, text }
-  } finally {
-    clearTimeout(timer)
-  }
+      }
+    },
+    FETCH_TIMEOUT_MS
+  )
+  const text = await res.text()
+  return { status: res.status, text }
 }
 
 function parseBRL(raw: string): number | null {
@@ -334,25 +371,19 @@ async function fetchPageData(
 }
 
 async function fetchJson(url: string, referer?: string): Promise<unknown> {
-  const ctrl = new AbortController()
-  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS)
-  try {
-    const headers: Record<string, string> = {
-      'User-Agent': UA,
-      Accept: 'application/json',
-      'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8'
-    }
-    if (referer) headers.Referer = referer
-    const res = await fetch(url, { signal: ctrl.signal, headers, redirect: 'follow' })
-    if (!res.ok) {
-      const err = new Error(`HTTP ${res.status}`) as Error & { status?: number }
-      err.status = res.status
-      throw err
-    }
-    return (await res.json()) as unknown
-  } finally {
-    clearTimeout(timer)
+  const headers: Record<string, string> = {
+    'User-Agent': UA,
+    Accept: 'application/json',
+    'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8'
   }
+  if (referer) headers.Referer = referer
+  const res = await fetchSafePublicUrl(url, { headers }, FETCH_TIMEOUT_MS)
+  if (!res.ok) {
+    const err = new Error(`HTTP ${res.status}`) as Error & { status?: number }
+    err.status = res.status
+    throw err
+  }
+  return (await res.json()) as unknown
 }
 
 function decodeHtmlEntities(s: string): string {
@@ -609,7 +640,7 @@ async function checkProduct(
   }
   if (result.price !== null) {
     const point: PricePoint = { price: result.price, checkedAt: now, source: 'auto' }
-    p.history.push(point)
+    pushPricePoint(p, point)
     p.lastError = null
   } else {
     p.lastError = result.error
@@ -855,6 +886,10 @@ function dedupeSearchResults(results: SearchResult[]): SearchResult[] {
 // loja bloquear a busca, a resposta diz isso honestamente — nunca inventa
 // resultados.
 app.get('/api/search', async (req, res) => {
+  if (!checkRateLimit(`search:${getClientIp(req)}`, 20, 60_000)) {
+    res.status(429).json({ error: 'Muitas buscas em sequência. Aguarde um minuto e tente novamente.' })
+    return
+  }
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
   if (q.length < 2) {
     res.status(400).json({ error: 'Digite ao menos 2 letras para buscar.' })
@@ -888,11 +923,24 @@ app.get('/api/search', async (req, res) => {
   res.json({ query: q, results, stores })
 })
 
-app.get('/api/products', (_req, res) => {
-  res.json({ products: store.products })
+app.get('/api/products', (req, res) => {
+  const hasLimit = req.query.limit !== undefined
+  const hasOffset = req.query.offset !== undefined
+  if (!hasLimit && !hasOffset) {
+    res.json({ products: store.products })
+    return
+  }
+  const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100))
+  const offset = Math.max(0, Number(req.query.offset) || 0)
+  res.json({
+    products: store.products.slice(offset, offset + limit),
+    total: store.products.length,
+    limit,
+    offset
+  })
 })
 
-app.post('/api/products', (req, res) => {
+app.post('/api/products', async (req, res) => {
   const {
     name,
     store: storeId,
@@ -908,12 +956,18 @@ app.post('/api/products', (req, res) => {
     category?: unknown
     imageUrl?: unknown
   }
-  if (typeof name !== 'string' || !name.trim()) {
-    res.status(400).json({ error: 'Informe o nome do produto.' })
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 200) {
+    res.status(400).json({ error: 'Informe o nome do produto (até 200 caracteres).' })
     return
   }
-  if (typeof url !== 'string' || !/^https?:\/\//i.test(url.trim())) {
+  if (typeof url !== 'string' || url.trim().length > 1000 || !/^https?:\/\//i.test(url.trim())) {
     res.status(400).json({ error: 'Informe um link válido do produto (começando com http).' })
+    return
+  }
+  try {
+    await assertSafePublicUrl(url.trim())
+  } catch (e) {
+    res.status(400).json({ error: e instanceof Error ? e.message : 'Link do produto não permitido.' })
     return
   }
   if (typeof storeId !== 'string' || !(STORE_IDS as string[]).includes(storeId)) {
@@ -934,8 +988,8 @@ app.post('/api/products', (req, res) => {
       : 'outros'
   let manualImage: string | null = null
   if (typeof imageUrl === 'string' && imageUrl.trim()) {
-    if (!/^https?:\/\//i.test(imageUrl.trim())) {
-      res.status(400).json({ error: 'O link da foto deve começar com http.' })
+    if (imageUrl.trim().length > 1000 || !/^https?:\/\//i.test(imageUrl.trim())) {
+      res.status(400).json({ error: 'O link da foto deve começar com http (até 1000 caracteres).' })
       return
     }
     manualImage = imageUrl.trim()
@@ -997,7 +1051,7 @@ app.post('/api/products/:id/price', (req, res) => {
     return
   }
   const now = new Date().toISOString()
-  p.history.push({ price, checkedAt: now, source: 'manual' })
+  pushPricePoint(p, { price, checkedAt: now, source: 'manual' })
   p.lastCheckedAt = now
   p.lastError = null
   saveStore(store)
@@ -1010,23 +1064,37 @@ app.post('/api/products/:id/price', (req, res) => {
 // pega os menos recentemente verificados desde o início da rodada
 // (fresh=true começa uma rodada nova) e devolve o progresso.
 let checkRoundStart: string | null = null
+let manualCheckRunning = false
 app.post('/api/check', async (req, res) => {
-  const body = (req.body ?? {}) as { limit?: unknown; fresh?: unknown }
-  const limit = Math.min(100, Math.max(1, Number(body.limit) || 50))
-  if (body.fresh === true || checkRoundStart === null) {
-    checkRoundStart = new Date().toISOString()
+  if (!checkRateLimit(`check:${getClientIp(req)}`, 6, 60_000)) {
+    res.status(429).json({ error: 'Muitas verificações seguidas. Aguarde um minuto e tente novamente.' })
+    return
   }
-  const roundStart = checkRoundStart
-  const pending = store.products
-    .filter((p) => p.lastCheckedAt === null || p.lastCheckedAt < roundStart)
-    .sort((a, b) => (a.lastCheckedAt ?? '').localeCompare(b.lastCheckedAt ?? ''))
-  const batch = pending.slice(0, limit)
-  await checkList(batch)
-  const remaining = store.products.filter(
-    (p) => p.lastCheckedAt === null || p.lastCheckedAt < roundStart
-  ).length
-  if (remaining === 0) checkRoundStart = null
-  res.json({ checked: batch.length, remaining, total: store.products.length })
+  if (manualCheckRunning) {
+    res.status(429).json({ error: 'Já existe uma verificação em lote em andamento. Aguarde concluir.' })
+    return
+  }
+  manualCheckRunning = true
+  try {
+    const body = (req.body ?? {}) as { limit?: unknown; fresh?: unknown }
+    const limit = Math.min(100, Math.max(1, Number(body.limit) || 50))
+    if (body.fresh === true || checkRoundStart === null) {
+      checkRoundStart = new Date().toISOString()
+    }
+    const roundStart = checkRoundStart
+    const pending = store.products
+      .filter((p) => p.lastCheckedAt === null || p.lastCheckedAt < roundStart)
+      .sort((a, b) => (a.lastCheckedAt ?? '').localeCompare(b.lastCheckedAt ?? ''))
+    const batch = pending.slice(0, limit)
+    await checkList(batch)
+    const remaining = store.products.filter(
+      (p) => p.lastCheckedAt === null || p.lastCheckedAt < roundStart
+    ).length
+    if (remaining === 0) checkRoundStart = null
+    res.json({ checked: batch.length, remaining, total: store.products.length })
+  } finally {
+    manualCheckRunning = false
+  }
 })
 
 // Serve frontend

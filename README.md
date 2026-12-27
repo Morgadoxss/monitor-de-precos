@@ -1,6 +1,6 @@
 # Tá Barato?
 
-> Projeto desenvolvido por **Guilherme Broggio Sousa** ([@Morgadoxss](https://github.com/Morgadoxss)) · Site no ar: https://monitor-de-precos-k6j7.onrender.com
+> Projeto desenvolvido por **Guilherme Broggio Sousa** ([@Morgadoxss](https://github.com/Morgadoxss)) · Site no ar: https://morgadoxss.github.io/monitor-de-precos/
 
 Eu criei o Tá Barato? para acompanhar preço de eletrônico sem ficar abrindo loja por loja: busco o produto uma vez, comparo as lojas e deixo o site vigiando até cair no preço que eu quero pagar.
 
