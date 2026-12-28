@@ -15,15 +15,33 @@ import {
 
 import { SEED_DEFS } from './seedData'
 import { assertSafePublicUrl, fetchSafePublicUrl } from './safeFetch'
+import { searchCatalog } from '../shared/search'
 
 const app = express()
 const PORT = Number(process.env.PORT || 3000)
 
 app.use(express.json({ limit: '1mb' }))
-app.use((_req, res, next) => {
+app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('X-Frame-Options', 'SAMEORIGIN')
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  const origin = req.headers.origin
+  const allowedOrigins = new Set([
+    'https://morgadoxss.github.io',
+    'http://localhost:5173',
+    'http://localhost:3000',
+    'http://127.0.0.1:5173'
+  ])
+  if (typeof origin === 'string' && allowedOrigins.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin)
+    res.setHeader('Vary', 'Origin')
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  }
+  if (req.method === 'OPTIONS') {
+    res.status(204).end()
+    return
+  }
   next()
 })
 
@@ -751,16 +769,8 @@ function normalizeUrlKey(url: string): string {
 // precisam aparecer no nome (ex.: "TCL C6K" casa com "Smart TV 4K TCL
 // 55C6K..."). O preço é o último verificado no histórico — nunca inventado.
 function catalogMatches(q: string): SearchResult[] {
-  const tokens = queryTokens(q)
-  if (tokens.length === 0) return []
-  const out: SearchResult[] = []
-  for (const p of store.products) {
-    const name = normalizeSearchText(p.name)
-    if (!tokens.every((t) => name.includes(t))) continue
-    const price = p.history.length > 0 ? p.history[p.history.length - 1].price : null
-    out.push({ name: p.name, store: p.store, price, imageUrl: p.imageUrl ?? null, url: p.url })
-  }
-  return out
+  const { results, matchMode } = searchCatalog(store.products, q)
+  return matchMode === 'exact' ? results : []
 }
 
 // Ordem da busca: primeiro o modelo exato, depois o menor preço.

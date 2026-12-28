@@ -13,7 +13,7 @@
     "dev": "vite",
     "dev:server": "node --watch dist-server/server/index.js",
     "start": "node dist-server/server/index.js",
-    "test": "npm run build:server && node --test tests/safeFetch.test.mjs",
+    "test": "npm run build:server && node --test tests/safeFetch.test.mjs tests/search.test.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json"
   },
   "dependencies": {

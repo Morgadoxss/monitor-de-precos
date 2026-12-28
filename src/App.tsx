@@ -16,6 +16,7 @@ import {
   discountFromHighest,
   formatBRL
 } from '../shared/types'
+import { buildLiveStoreLinks, getAutocompleteSuggestions } from '../shared/search'
 import {
   listProducts,
   addProduct,
@@ -659,6 +660,15 @@ export default function App() {
   const [searchResults, setSearchResults] = useState<SearchResult[]>([])
   const [searchStores, setSearchStores] = useState<SearchStoreStatus[]>([])
   const [searchedQuery, setSearchedQuery] = useState<string | null>(null)
+  const [searchMatchMode, setSearchMatchMode] = useState<'exact' | 'similar' | 'empty'>('exact')
+  const [searchIsLocalCatalog, setSearchIsLocalCatalog] = useState(false)
+  const [searchCatalogTotal, setSearchCatalogTotal] = useState(0)
+  const [searchFocused, setSearchFocused] = useState(false)
+  const [showManualAdd, setShowManualAdd] = useState(false)
+  const [manualAddName, setManualAddName] = useState('')
+  const [manualAddUrl, setManualAddUrl] = useState('')
+  const [manualAddTarget, setManualAddTarget] = useState('')
+  const [manualAddBusy, setManualAddBusy] = useState(false)
   const [compareFor, setCompareFor] = useState<string | null>(null)
   const [compareProduct, setCompareProduct] = useState<Product | null>(null)
 
@@ -668,6 +678,7 @@ export default function App() {
   const [searchSort, setSearchSort] = useState<SearchSort>('relevancia')
   const [monitoringUrl, setMonitoringUrl] = useState<string | null>(null)
   const searchRef = useRef<HTMLElement>(null)
+  const searchBoxRef = useRef<HTMLDivElement>(null)
   const dealsRef = useRef<HTMLDivElement>(null)
   // Contador de buscas: dispara a rolagem até os resultados a cada busca,
   // mesmo repetindo o mesmo termo.
@@ -687,8 +698,19 @@ export default function App() {
       suppressScrollRef.current = false
       return
     }
-    searchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [searchNonce])
+
+  // Fecha o dropdown de sugestões ao clicar fora da caixa de busca.
+  useEffect(() => {
+    const onDocMouseDown = (e: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setSearchFocused(false)
+      }
+    }
+    document.addEventListener('mousedown', onDocMouseDown)
+    return () => document.removeEventListener('mousedown', onDocMouseDown)
+  }, [])
 
   // Guarda a posição da rolagem o tempo todo.
   useEffect(() => {
@@ -903,6 +925,11 @@ export default function App() {
     setError(null)
     setNotice(null)
     setSearching(true)
+    setSearchFocused(false)
+    setShowManualAdd(false)
+    setManualAddName(q)
+    setManualAddUrl('')
+    setManualAddTarget('')
     setCompareFor(compareName ?? null)
     setCompareProduct(product ?? null)
     // Salva a busca na URL e no navegador: atualizar a página mantém a
@@ -920,6 +947,9 @@ export default function App() {
     // lugar certo em vez de ficar olhando pro topo da página.
     setSearchResults([])
     setSearchStores([])
+    setSearchMatchMode('exact')
+    setSearchIsLocalCatalog(false)
+    setSearchCatalogTotal(0)
     setSearchedQuery(q)
     setSearchNonce((n) => n + 1)
     try {
@@ -927,6 +957,9 @@ export default function App() {
       setSearchResults(r.results)
       setSearchStores(r.stores)
       setSearchedQuery(r.query)
+      setSearchMatchMode(r.matchMode ?? (r.results.length > 0 ? 'exact' : 'empty'))
+      setSearchIsLocalCatalog(Boolean(r.isLocalCatalog))
+      setSearchCatalogTotal(r.catalogTotal ?? 0)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não consegui buscar agora. Tente de novo.')
     } finally {
@@ -963,6 +996,90 @@ export default function App() {
       setMonitoringUrl(null)
     }
   }
+
+  function clearSearch() {
+    setSearchQuery('')
+    setSearchFocused(false)
+    setSearchedQuery(null)
+    setSearchResults([])
+    setSearchStores([])
+    setSearchMatchMode('exact')
+    setSearchIsLocalCatalog(false)
+    setSearchCatalogTotal(0)
+    setShowManualAdd(false)
+    setCompareFor(null)
+    setCompareProduct(null)
+    try {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('q')
+      window.history.replaceState(null, '', url)
+      localStorage.removeItem('ta-barato-busca')
+      sessionStorage.removeItem('ta-barato-scroll')
+    } catch {
+      // limpa a tela do mesmo jeito
+    }
+  }
+
+  function detectStoreFromUrl(url: string): StoreId {
+    const lower = url.toLowerCase()
+    if (lower.includes('amazon.com')) return 'amazon'
+    if (lower.includes('americanas.com')) return 'americanas'
+    if (lower.includes('carrefour.com')) return 'carrefour'
+    return 'outra'
+  }
+
+  async function handleManualAddFromSearch(e: React.FormEvent) {
+    e.preventDefault()
+    const cleanUrl = manualAddUrl.trim()
+    const cleanName = manualAddName.trim() || searchedQuery || ''
+    if (!cleanName || !cleanUrl) {
+      setError('Informe o nome e o link (https://...) do produto.')
+      return
+    }
+    const rawTarget = manualAddTarget.replace(',', '.').trim()
+    const targetPrice = rawTarget ? Number(rawTarget) : null
+    if (targetPrice !== null && (!Number.isFinite(targetPrice) || targetPrice <= 0)) {
+      setError('Informe um preço-alvo válido maior que zero.')
+      return
+    }
+    setManualAddBusy(true)
+    setError(null)
+    try {
+      const created = await addProduct({
+        name: cleanName,
+        store: detectStoreFromUrl(cleanUrl),
+        url: cleanUrl,
+        targetPrice,
+        category: 'outros',
+        imageUrl: null
+      })
+      setProducts((prev) => [created, ...prev])
+      setShowManualAdd(false)
+      setManualAddUrl('')
+      setManualAddTarget('')
+      setNotice(`"${created.name}" foi adicionado ao monitoramento!`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não consegui adicionar o produto.')
+    } finally {
+      setManualAddBusy(false)
+    }
+  }
+
+  const autocompleteItems = useMemo(
+    () => (searchFocused ? getAutocompleteSuggestions(products, searchQuery, 6) : []),
+    [products, searchQuery, searchFocused]
+  )
+
+  const QUICK_SEARCH_CHIPS = [
+    'TCL C6K',
+    'RTX 4060',
+    'PS5',
+    'Air Fryer',
+    'iPhone',
+    'Monitor 144Hz',
+    'SSD NVMe',
+    'Cafeteira'
+  ]
 
   function handleCompare(p: Product) {
     // Marca + modelo (ex.: "TCL 65C6K"), não o nome inteiro — senão as
@@ -1072,14 +1189,18 @@ export default function App() {
     if (searchSort !== 'relevancia') {
       return [...searchResults].sort(byPrice(searchSort === 'menor-preco' ? 1 : -1))
     }
-    // Relevância: primeiro só o que foi realmente pesquisado (modelo
-    // exato), do mais barato pro mais caro; depois os similares.
+    if (searchMatchMode === 'similar') {
+      return searchResults
+    }
+    // Relevância: quando a busca tem código de modelo, prioriza o modelo
+    // exato do mais barato pro mais caro; depois os similares.
     const exact = searchResults
       .filter((r) => isExactSearchResult(r.name, searchedQuery))
       .sort(byPrice(1))
+    if (exact.length === 0) return searchResults
     const similar = searchResults.filter((r) => !isExactSearchResult(r.name, searchedQuery))
     return [...exact, ...similar]
-  }, [searchResults, searchSort, searchedQuery])
+  }, [searchResults, searchSort, searchedQuery, searchMatchMode])
 
   return (
     <div className="min-h-screen bg-[var(--pm-bg)]">
@@ -1171,12 +1292,88 @@ export default function App() {
             }}
             className="mt-2 flex gap-2 sm:mt-3"
           >
-            <input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar qualquer produto... ex.: RTX 4060, TV 55 polegadas, air fryer"
-              className="h-10 w-full rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-3 text-sm text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] focus:border-[var(--pm-accent)] focus:outline-none sm:h-12 sm:px-4 sm:text-base"
-            />
+            <div ref={searchBoxRef} className="relative flex-1 min-w-0">
+              <input
+                value={searchQuery}
+                onFocus={() => setSearchFocused(true)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value)
+                  setSearchFocused(true)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setSearchFocused(false)
+                }}
+                placeholder="Buscar qualquer produto... ex.: TCL C6K, RTX 4060, air fryer"
+                className="h-10 w-full rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] pl-3 pr-9 text-sm text-[var(--pm-text)] placeholder:text-[var(--pm-muted)] focus:border-[var(--pm-accent)] focus:outline-none sm:h-12 sm:pl-4 sm:pr-10 sm:text-base"
+              />
+              {searchQuery.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  aria-label="Limpar busca"
+                  title="Limpar busca"
+                  className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-sm font-bold text-[var(--pm-muted)] hover:bg-[var(--pm-border)] hover:text-[var(--pm-text)]"
+                >
+                  ×
+                </button>
+              )}
+              {searchFocused && searchQuery.trim().length >= 2 && (
+                <div className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface)] shadow-xl">
+                  {autocompleteItems.length > 0 ? (
+                    <ul className="divide-y divide-[var(--pm-border)]">
+                      {autocompleteItems.map((item) => (
+                        <li key={`${item.store}-${item.url}`}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const clean = cleanSearchName(item.name)
+                              setSearchQuery(clean)
+                              setSearchFocused(false)
+                              runSearch(clean)
+                            }}
+                            className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-[var(--pm-surface2)]"
+                          >
+                            {item.imageUrl ? (
+                              <img
+                                src={item.imageUrl}
+                                alt=""
+                                className="h-9 w-9 shrink-0 rounded bg-white object-contain p-0.5"
+                              />
+                            ) : (
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-[var(--pm-surface2)] text-[10px] font-bold text-[var(--pm-muted)]">
+                                R$
+                              </span>
+                            )}
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-xs font-bold text-[var(--pm-text)] sm:text-sm">
+                                {cleanSearchName(item.name)}
+                              </span>
+                              <span className="text-[11px] text-[var(--pm-muted)]">
+                                {STORE_LABELS[item.store] ?? item.store}
+                              </span>
+                            </span>
+                            <span className="shrink-0 text-xs font-extrabold text-[var(--pm-price)] sm:text-sm">
+                              {item.price !== null ? formatBRL(item.price) : '—'}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="px-3 py-2.5 text-xs text-[var(--pm-muted)]">
+                      Nenhum item exato no catálogo — toque abaixo para buscar ao vivo nas lojas.
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => runSearch(searchQuery)}
+                    className="block w-full border-t border-[var(--pm-border)] bg-[var(--pm-surface2)] px-3 py-2 text-left text-xs font-bold text-[var(--pm-accent)] hover:underline"
+                  >
+                    Buscar &ldquo;{searchQuery.trim()}&rdquo; em todas as lojas →
+                  </button>
+                </div>
+              )}
+            </div>
             <button
               type="submit"
               disabled={searching}
@@ -1214,6 +1411,292 @@ export default function App() {
           <div className="mb-4 rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-4 py-3 text-sm text-[var(--pm-text)]">
             {notice}
           </div>
+        )}
+
+        {searchedQuery !== null && (
+          <section ref={searchRef} className="mb-8 scroll-mt-28 sm:scroll-mt-40">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <h2 className="text-xl font-extrabold text-[var(--pm-text)]">
+                {compareFor ? `Comparando preços de: ${compareFor}` : `Resultados para "${searchedQuery}"`}
+              </h2>
+              <button
+                onClick={clearSearch}
+                className="rounded-full bg-[var(--pm-surface)] px-3 py-1 text-xs font-semibold text-[var(--pm-muted)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]"
+              >
+                Limpar busca
+              </button>
+              <label className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-[var(--pm-muted)]">
+                Ordenar:
+                <select
+                  value={searchSort}
+                  onChange={(e) => setSearchSort(e.target.value as SearchSort)}
+                  className="rounded-[7px] border border-[var(--pm-border)] bg-[var(--pm-surface)] px-2.5 py-1 text-xs font-bold text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none"
+                >
+                  <option value="relevancia">Relevância</option>
+                  <option value="menor-preco">Menor preço</option>
+                  <option value="maior-preco">Maior preço</option>
+                </select>
+              </label>
+            </div>
+
+            <p className="mb-3 flex flex-wrap items-center gap-x-1.5 text-xs text-[var(--pm-muted)]">
+              <span className="font-bold text-[var(--pm-text)]">
+                {totalSearchCount} resultado(s){searchIsLocalCatalog && searchCatalogTotal > 0 ? ` no catálogo (${searchCatalogTotal} itens)` : ''}
+              </span>
+              {searchStores.map((st) => (
+                <span
+                  key={st.store}
+                  className={st.ok ? '' : 'font-semibold text-amber-700 dark:text-amber-300'}
+                >
+                  · {STORE_LABELS[st.store]} {st.ok ? st.count : st.error || 'não foi possível ler'}
+                </span>
+              ))}
+            </p>
+
+            {searchMatchMode === 'similar' && searchResults.length > 0 && (
+              <div className="mb-3 rounded-[10px] border border-amber-300/60 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/50 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200 sm:text-sm">
+                Não encontrei exatamente <strong>&ldquo;{searchedQuery}&rdquo;</strong> no catálogo — mostrando{' '}
+                <strong>{searchResults.length}</strong> produto(s) parecido(s) abaixo.
+              </div>
+            )}
+
+            {searchResults.length > 0 && (searchIsLocalCatalog || searchMatchMode === 'similar') && (
+              <div className="mb-4 rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface)] px-3 py-2.5">
+                <p className="mb-2 text-xs font-bold text-[var(--pm-text)]">
+                  Buscar &ldquo;{searchedQuery}&rdquo; ao vivo nas lojas:
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {buildLiveStoreLinks(searchedQuery).map((store) => (
+                    <a
+                      key={store.id}
+                      href={store.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-full border border-[var(--pm-border)] bg-[var(--pm-surface2)] px-3 py-1 text-xs font-bold text-[var(--pm-text)] hover:border-[var(--pm-accent)] hover:text-[var(--pm-accent)]"
+                    >
+                      {store.label} ↗
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {compareProduct && (
+              <ComparePanel
+                product={compareProduct}
+                results={searchResults}
+                query={searchedQuery}
+                searching={searching}
+              />
+            )}
+
+            {searching ? (
+              compareProduct ? null : (
+                <p className="rounded-[10px] border border-dashed border-[var(--pm-border)] bg-[var(--pm-surface)] p-6 text-center text-sm text-[var(--pm-muted)]">
+                  Buscando produtos...
+                </p>
+              )
+            ) : searchResults.length === 0 ? (
+              <div className="rounded-[10px] border border-dashed border-[var(--pm-border)] bg-[var(--pm-surface)] p-5 text-center">
+                <p className="text-sm font-bold text-[var(--pm-text)]">
+                  Nenhum item para &ldquo;{searchedQuery}&rdquo; no catálogo de demonstração
+                  {searchCatalogTotal > 0 ? ` (${searchCatalogTotal} itens)` : ''}.
+                </p>
+                <p className="mt-1 text-xs text-[var(--pm-muted)]">
+                  Pesquise ao vivo direto nas lojas com 1 toque ou cole o link do produto para monitorar aqui:
+                </p>
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  {buildLiveStoreLinks(searchedQuery).map((store) => (
+                    <a
+                      key={store.id}
+                      href={store.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-[8px] bg-[var(--pm-accent)] px-3.5 py-2 text-xs font-bold text-[var(--pm-on-accent)] hover:bg-[var(--pm-accent2)] sm:text-sm"
+                    >
+                      Buscar na {store.label} ↗
+                    </a>
+                  ))}
+                </div>
+
+                <div className="mt-5 border-t border-[var(--pm-border)] pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowManualAdd((v) => !v)}
+                    className="rounded-[8px] border border-[var(--pm-accent)] px-4 py-2 text-xs font-bold text-[var(--pm-text)] hover:bg-[var(--pm-surface2)] sm:text-sm"
+                  >
+                    {showManualAdd ? 'Fechar formulário' : '+ Colar link do produto para monitorar'}
+                  </button>
+                  {showManualAdd && (
+                    <form
+                      onSubmit={handleManualAddFromSearch}
+                      className="mx-auto mt-3 max-w-lg space-y-2.5 rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface2)] p-3 text-left"
+                    >
+                      <div>
+                        <label className="mb-1 block text-xs font-bold text-[var(--pm-text)]">
+                          Nome do produto
+                        </label>
+                        <input
+                          value={manualAddName}
+                          onChange={(e) => setManualAddName(e.target.value)}
+                          placeholder="Ex.: Smart TV TCL 55C6K"
+                          className="h-9 w-full rounded-[8px] border border-[var(--pm-border)] bg-[var(--pm-surface)] px-3 text-xs text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none sm:text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-bold text-[var(--pm-text)]">
+                          Link da loja (http/https)
+                        </label>
+                        <input
+                          value={manualAddUrl}
+                          onChange={(e) => setManualAddUrl(e.target.value)}
+                          placeholder="https://www.amazon.com.br/dp/..."
+                          className="h-9 w-full rounded-[8px] border border-[var(--pm-border)] bg-[var(--pm-surface)] px-3 text-xs text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none sm:text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-bold text-[var(--pm-text)]">
+                          Preço-alvo opcional (R$)
+                        </label>
+                        <input
+                          value={manualAddTarget}
+                          onChange={(e) => setManualAddTarget(e.target.value)}
+                          inputMode="decimal"
+                          placeholder="Ex.: 2499,90"
+                          className="h-9 w-full rounded-[8px] border border-[var(--pm-border)] bg-[var(--pm-surface)] px-3 text-xs text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none sm:text-sm"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={manualAddBusy}
+                        className="w-full rounded-[8px] bg-[var(--pm-accent)] px-4 py-2 text-xs font-bold text-[var(--pm-on-accent)] hover:bg-[var(--pm-accent2)] disabled:opacity-50 sm:text-sm"
+                      >
+                        {manualAddBusy ? 'Adicionando...' : 'Adicionar ao monitoramento'}
+                      </button>
+                    </form>
+                  )}
+                </div>
+
+                <div className="mt-5 border-t border-[var(--pm-border)] pt-4">
+                  <p className="mb-2 text-xs font-semibold text-[var(--pm-muted)]">
+                    Ou experimente buscar no catálogo:
+                  </p>
+                  <div className="flex flex-wrap justify-center gap-1.5">
+                    {QUICK_SEARCH_CHIPS.map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery(chip)
+                          runSearch(chip)
+                        }}
+                        className="rounded-full bg-[var(--pm-surface2)] px-3 py-1 text-xs font-bold text-[var(--pm-text)] ring-1 ring-[var(--pm-border)] hover:border-[var(--pm-accent)]"
+                      >
+                        {chip}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+                {sortedSearchResults.map((r, idx) => {
+                  const already = trackedUrls.has(normalizeUrl(r.url))
+                  const isCheapest = cheapestPrice !== null && r.price === cheapestPrice
+                  const hasModelExact = searchMatchMode === 'exact' && sortedSearchResults.some((x) => isExactSearchResult(x.name, searchedQuery))
+                  const exact = isExactSearchResult(r.name, searchedQuery)
+                  const prevExact =
+                    idx > 0 && isExactSearchResult(sortedSearchResults[idx - 1].name, searchedQuery)
+                  const showExactHeading =
+                    searchSort === 'relevancia' && hasModelExact && exact && idx === 0
+                  const showSimilarHeading =
+                    searchSort === 'relevancia' && hasModelExact && !exact && (idx === 0 || prevExact)
+                  const showCatalogHeading =
+                    searchSort === 'relevancia' && searchMatchMode === 'exact' && !hasModelExact && idx === 0
+                  const code = modelCode(r.name)
+                  return (
+                    <Fragment key={`${r.store}-${r.url}`}>
+                      {showExactHeading && (
+                        <h3 className="col-span-full text-base font-extrabold text-[var(--pm-text)]">
+                          {searchedQuery} — o que você pesquisou, do mais barato pro mais caro
+                        </h3>
+                      )}
+                      {showCatalogHeading && (
+                        <h3 className="col-span-full text-base font-extrabold text-[var(--pm-text)]">
+                          Encontrados para &ldquo;{searchedQuery}&rdquo;
+                        </h3>
+                      )}
+                      {showSimilarHeading && (
+                        <h3 className="col-span-full mt-2 text-base font-extrabold text-[var(--pm-text)]">
+                          Similares
+                        </h3>
+                      )}
+                    <article
+                      className="relative rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface)] p-2"
+                    >
+                      <HeartButton
+                        saved={savedUrls.has(r.url)}
+                        name={r.name}
+                        onToggle={() =>
+                          toggleSaved({ url: r.url, name: r.name, store: r.store, price: r.price, imageUrl: r.imageUrl })
+                        }
+                      />
+                      <a href={r.url} target="_blank" rel="noreferrer" aria-label={`Ver ${r.name} na loja`}>
+                        <ProductImage src={r.imageUrl} name={r.name} compact />
+                      </a>
+                      <div className="mt-2 flex items-start justify-between gap-2">
+                        <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-bold leading-snug text-[var(--pm-text)]">
+                          <a href={r.url} target="_blank" rel="noreferrer" className="hover:underline">
+                            {cleanSearchName(r.name)}
+                          </a>
+                        </h3>
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        <StoreBadge store={r.store} label={STORE_LABELS[r.store] ?? r.store} />
+                        {code && (
+                          <span className="rounded-full bg-[var(--pm-surface2)] px-2 py-0.5 text-xs font-extrabold text-[var(--pm-text)]">
+                            {code}
+                          </span>
+                        )}
+                        {isCheapest && (
+                          <span className="rounded-full bg-[var(--pm-badge)] px-2 py-0.5 text-xs font-bold text-[var(--pm-badge-text)]">
+                            Menor preço
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-2 text-xl font-extrabold text-[var(--pm-price)] sm:text-2xl">
+                        {r.price !== null ? formatBRL(r.price) : 'Preço não informado'}
+                      </p>
+                      <div className="mt-2 flex flex-col gap-1.5 sm:flex-row sm:gap-2">
+                        {already ? (
+                          <span className="w-full rounded-[7.5px] border border-[var(--pm-accent)] px-3 py-1.5 text-center text-xs font-bold text-[var(--pm-text)] sm:w-auto sm:flex-1 sm:text-sm">
+                            Já monitorando ✓
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => handleMonitor(r)}
+                            disabled={monitoringUrl === r.url}
+                            className="w-full rounded-[7.5px] bg-[var(--pm-accent)] px-3 py-1.5 text-xs font-bold text-[var(--pm-on-accent)] hover:bg-[var(--pm-accent2)] disabled:opacity-50 sm:w-auto sm:flex-1 sm:text-sm"
+                          >
+                            {monitoringUrl === r.url ? 'Adicionando...' : 'Monitorar'}
+                          </button>
+                        )}
+                        <a
+                          href={r.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="w-full rounded-[7.5px] border border-[var(--pm-accent)] px-3 py-1.5 text-center text-xs font-bold text-[var(--pm-text)] hover:bg-[var(--pm-surface2)] sm:w-auto sm:text-sm"
+                        >
+                          Ver na loja
+                        </a>
+                      </div>
+                    </article>
+                    </Fragment>
+                  )
+                })}
+              </div>
+            )}
+          </section>
         )}
 
         {deals.length > 0 && (
@@ -1374,172 +1857,6 @@ export default function App() {
           )}
         </section>
 
-        {searchedQuery !== null && (
-          <section ref={searchRef} className="mb-8 scroll-mt-28 sm:scroll-mt-40">
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-extrabold text-[var(--pm-text)]">
-                {compareFor ? `Comparando preços de: ${compareFor}` : `Resultados para "${searchedQuery}"`}
-              </h2>
-              <button
-                onClick={() => {
-                  setSearchedQuery(null)
-                  setSearchResults([])
-                  setSearchStores([])
-                  setCompareFor(null)
-                  setCompareProduct(null)
-                  try {
-                    const url = new URL(window.location.href)
-                    url.searchParams.delete('q')
-                    window.history.replaceState(null, '', url)
-                    localStorage.removeItem('ta-barato-busca')
-                    sessionStorage.removeItem('ta-barato-scroll')
-                  } catch {
-                    // limpa a tela do mesmo jeito
-                  }
-                }}
-                className="rounded-full bg-[var(--pm-surface)] px-3 py-1 text-xs font-semibold text-[var(--pm-muted)] ring-1 ring-[var(--pm-border)] hover:bg-[var(--pm-surface2)]"
-              >
-                Limpar busca
-              </button>
-              <label className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-[var(--pm-muted)]">
-                Ordenar:
-                <select
-                  value={searchSort}
-                  onChange={(e) => setSearchSort(e.target.value as SearchSort)}
-                  className="rounded-[7px] border border-[var(--pm-border)] bg-[var(--pm-surface)] px-2.5 py-1 text-xs font-bold text-[var(--pm-text)] focus:border-[var(--pm-accent)] focus:outline-none"
-                >
-                  <option value="relevancia">Relevância</option>
-                  <option value="menor-preco">Menor preço</option>
-                  <option value="maior-preco">Maior preço</option>
-                </select>
-              </label>
-            </div>
-
-            <p className="mb-3 flex flex-wrap items-center gap-x-1.5 text-xs text-[var(--pm-muted)]">
-              <span className="font-bold text-[var(--pm-text)]">
-                {totalSearchCount} resultado(s)
-              </span>
-              {searchStores.map((s) => (
-                <span
-                  key={s.store}
-                  className={s.ok ? '' : 'font-semibold text-amber-700 dark:text-amber-300'}
-                >
-                  · {STORE_LABELS[s.store]} {s.ok ? s.count : s.error || 'não foi possível ler'}
-                </span>
-              ))}
-            </p>
-
-            {compareProduct && (
-              <ComparePanel
-                product={compareProduct}
-                results={searchResults}
-                query={searchedQuery}
-                searching={searching}
-              />
-            )}
-
-            {searching ? (
-              compareProduct ? null : (
-                <p className="rounded-[10px] border border-dashed border-[var(--pm-border)] bg-[var(--pm-surface)] p-6 text-center text-sm text-[var(--pm-muted)]">
-                  Buscando nas lojas...
-                </p>
-              )
-            ) : searchResults.length === 0 ? (
-              <p className="rounded-[10px] border border-dashed border-[var(--pm-border)] bg-[var(--pm-surface)] p-6 text-center text-sm text-[var(--pm-muted)]">
-                Nenhum resultado com preço encontrado para essa busca. Tente outro termo.
-              </p>
-            ) : (
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-                {sortedSearchResults.map((r, idx) => {
-                  const already = trackedUrls.has(normalizeUrl(r.url))
-                  const isCheapest = cheapestPrice !== null && r.price === cheapestPrice
-                  const exact = isExactSearchResult(r.name, searchedQuery)
-                  const prevExact =
-                    idx > 0 && isExactSearchResult(sortedSearchResults[idx - 1].name, searchedQuery)
-                  const showExactHeading = searchSort === 'relevancia' && exact && idx === 0
-                  const showSimilarHeading =
-                    searchSort === 'relevancia' && !exact && (idx === 0 || prevExact)
-                  const code = modelCode(r.name)
-                  return (
-                    <Fragment key={`${r.store}-${r.url}`}>
-                      {showExactHeading && (
-                        <h3 className="col-span-full text-base font-extrabold text-[var(--pm-text)]">
-                          {searchedQuery} — o que você pesquisou, do mais barato pro mais caro
-                        </h3>
-                      )}
-                      {showSimilarHeading && (
-                        <h3 className="col-span-full mt-2 text-base font-extrabold text-[var(--pm-text)]">
-                          Similares
-                        </h3>
-                      )}
-                    <article
-                      className="relative rounded-[10px] border border-[var(--pm-border)] bg-[var(--pm-surface)] p-2"
-                    >
-                      <HeartButton
-                        saved={savedUrls.has(r.url)}
-                        name={r.name}
-                        onToggle={() =>
-                          toggleSaved({ url: r.url, name: r.name, store: r.store, price: r.price, imageUrl: r.imageUrl })
-                        }
-                      />
-                      {/* Foto e título clicáveis: levam direto ao produto na loja */}
-                      <a href={r.url} target="_blank" rel="noreferrer" aria-label={`Ver ${r.name} na loja`}>
-                        <ProductImage src={r.imageUrl} name={r.name} compact />
-                      </a>
-                      <div className="mt-2 flex items-start justify-between gap-2">
-                        <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-bold leading-snug text-[var(--pm-text)]">
-                          <a href={r.url} target="_blank" rel="noreferrer" className="hover:underline">
-                            {cleanSearchName(r.name)}
-                          </a>
-                        </h3>
-                      </div>
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        <StoreBadge store={r.store} label={STORE_LABELS[r.store] ?? r.store} />
-                        {code && (
-                          <span className="rounded-full bg-[var(--pm-surface2)] px-2 py-0.5 text-xs font-extrabold text-[var(--pm-text)]">
-                            {code}
-                          </span>
-                        )}
-                        {isCheapest && (
-                          <span className="rounded-full bg-[var(--pm-badge)] px-2 py-0.5 text-xs font-bold text-[var(--pm-badge-text)]">
-                            Menor preço
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-2 text-xl font-extrabold text-[var(--pm-price)] sm:text-2xl">
-                        {r.price !== null ? formatBRL(r.price) : 'Preço não informado'}
-                      </p>
-                      <div className="mt-2 flex flex-col gap-1.5 sm:flex-row sm:gap-2">
-                        {already ? (
-                          <span className="w-full rounded-[7.5px] border border-[var(--pm-accent)] px-3 py-1.5 text-center text-xs font-bold text-[var(--pm-text)] sm:w-auto sm:flex-1 sm:text-sm">
-                            Já monitorando ✓
-                          </span>
-                        ) : (
-                          <button
-                            onClick={() => handleMonitor(r)}
-                            disabled={monitoringUrl === r.url}
-                            className="w-full rounded-[7.5px] bg-[var(--pm-accent)] px-3 py-1.5 text-xs font-bold text-[var(--pm-on-accent)] hover:bg-[var(--pm-accent2)] disabled:opacity-50 sm:w-auto sm:flex-1 sm:text-sm"
-                          >
-                            {monitoringUrl === r.url ? 'Adicionando...' : 'Monitorar'}
-                          </button>
-                        )}
-                        <a
-                          href={r.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="w-full rounded-[7.5px] border border-[var(--pm-accent)] px-3 py-1.5 text-center text-xs font-bold text-[var(--pm-text)] hover:bg-[var(--pm-surface2)] sm:w-auto sm:text-sm"
-                        >
-                          Ver na loja
-                        </a>
-                      </div>
-                    </article>
-                    </Fragment>
-                  )
-                })}
-              </div>
-            )}
-          </section>
-        )}
 
         <section>
           <div className="mb-3 flex flex-wrap items-center gap-2">

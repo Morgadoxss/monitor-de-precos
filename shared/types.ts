@@ -103,6 +103,9 @@ export interface SearchResponse {
   query: string
   results: SearchResult[]
   stores: SearchStoreStatus[]
+  matchMode?: 'exact' | 'similar' | 'empty'
+  isLocalCatalog?: boolean
+  catalogTotal?: number
 }
 
 export interface Product {
