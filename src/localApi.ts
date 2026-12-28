@@ -1,20 +1,36 @@
 import {
   CATEGORY_IDS,
   CategoryId,
+  PricePoint,
   Product,
-  SearchResult,
+  SearchResponse,
   SearchStoreStatus,
-  STORE_IDS,
-  StoreId
+  StoreId,
+  STORE_IDS
 } from '../shared/types'
+import { searchCatalog } from '../shared/search'
 import { SEED_SUBSET } from './seedSubset'
 
-const STORAGE_KEY = 'monitor_precos_pages_v1'
+const LEGACY_STORAGE_KEY = 'monitor_precos_pages_v1'
+const STORAGE_KEY = 'monitor_precos_pages_v2'
 const STATIC_CHECK_NOTE =
   'Modo demonstração (GitHub Pages): a leitura automática da loja requer o servidor local Node.js (CORS do navegador). Use "Registrar preço" para atualizar o histórico.'
 
-interface LocalStore {
-  products: Product[]
+interface SeedEntry {
+  name: string
+  store: StoreId
+  url: string
+  targetPrice: number
+  category: CategoryId
+  price?: number
+  imageUrl?: string | null
+  checkedAt?: string
+}
+
+interface LocalDeltas {
+  added: Product[]
+  deletedIds: string[]
+  manualHistory: Record<string, PricePoint[]>
   checkRoundStart: string | null
 }
 
@@ -22,9 +38,13 @@ function uid(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`
 }
 
-function buildSeedProducts(): Product[] {
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+function buildSeedProducts(entries: SeedEntry[]): Product[] {
   const now = new Date().toISOString()
-  return SEED_SUBSET.map((d, i) => ({
+  return entries.map((d, i) => ({
     id: `pages-ex-${i + 1}`,
     name: d.name,
     store: d.store,
@@ -43,196 +63,147 @@ function buildSeedProducts(): Product[] {
   }))
 }
 
-function loadStore(): LocalStore {
+let baseCatalogPromise: Promise<Product[]> | null = null
+
+async function loadBaseCatalog(): Promise<Product[]> {
+  if (!baseCatalogPromise) {
+    baseCatalogPromise = (async () => {
+      try {
+        const res = await fetch('./catalog.json', { cache: 'no-cache' })
+        if (res.ok) {
+          const data = (await res.json()) as unknown
+          if (Array.isArray(data) && data.length > 0) {
+            return buildSeedProducts(data as SeedEntry[])
+          }
+        }
+      } catch {
+        // Sem rede ou arquivo ausente: cai no subconjunto embutido
+      }
+      return buildSeedProducts(SEED_SUBSET as SeedEntry[])
+    })()
+  }
+  return baseCatalogPromise
+}
+
+function migrateLegacyStore(): LocalDeltas {
+  const empty: LocalDeltas = {
+    added: [],
+    deletedIds: [],
+    manualHistory: {},
+    checkRoundStart: null
+  }
+  try {
+    const raw = localStorage.getItem(LEGACY_STORAGE_KEY)
+    if (!raw) return empty
+    const parsed = JSON.parse(raw) as { products?: Product[]; checkRoundStart?: string | null }
+    if (!parsed || !Array.isArray(parsed.products)) return empty
+    const added: Product[] = []
+    const manualHistory: Record<string, PricePoint[]> = {}
+    for (const p of parsed.products) {
+      if (!p || typeof p !== 'object') continue
+      if (p.example !== true) {
+        added.push(p)
+        continue
+      }
+      const manual = Array.isArray(p.history)
+        ? p.history.filter((h) => h && h.source === 'manual')
+        : []
+      if (manual.length > 0 && p.url) {
+        manualHistory[p.url] = manual
+      }
+    }
+    return {
+      added,
+      deletedIds: [],
+      manualHistory,
+      checkRoundStart: typeof parsed.checkRoundStart === 'string' ? parsed.checkRoundStart : null
+    }
+  } catch {
+    return empty
+  }
+}
+
+function loadDeltas(): LocalDeltas {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<LocalStore>
-      if (parsed && Array.isArray(parsed.products)) {
+      const parsed = JSON.parse(raw) as Partial<LocalDeltas>
+      if (parsed && typeof parsed === 'object') {
         return {
-          products: parsed.products,
+          added: Array.isArray(parsed.added) ? parsed.added : [],
+          deletedIds: Array.isArray(parsed.deletedIds) ? parsed.deletedIds : [],
+          manualHistory:
+            parsed.manualHistory && typeof parsed.manualHistory === 'object'
+              ? parsed.manualHistory
+              : {},
           checkRoundStart:
             typeof parsed.checkRoundStart === 'string' ? parsed.checkRoundStart : null
         }
       }
     }
   } catch {
-    // storage indisponível ou corrompido: recria a partir do seed
+    // storage indisponível ou corrompido
   }
-  const seeded: LocalStore = {
-    products: buildSeedProducts(),
-    checkRoundStart: null
-  }
-  saveStore(seeded)
-  return seeded
+  const migrated = migrateLegacyStore()
+  saveDeltas(migrated)
+  return migrated
 }
 
-function saveStore(state: LocalStore): void {
+function saveDeltas(deltas: LocalDeltas): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(deltas))
   } catch {
     // ignora erro de quota
   }
 }
 
-function clone<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T
-}
-
-function normalizeSearchText(s: string): string {
-  return s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[""]/g, '"')
-}
-
-function queryTokens(q: string): string[] {
-  return normalizeSearchText(q)
-    .split(/[^a-z0-9]+/)
-    .filter((t) => t.length > 0)
-}
-
-function normalizeUrlKey(url: string): string {
-  return url.split('?')[0].split('#')[0].replace(/\/+$/, '').toLowerCase()
-}
-
-const ACCESSORY_WORDS = [
-  'controle',
-  'remoto',
-  'capa',
-  'pelicula',
-  'suporte',
-  'cabo',
-  'adaptador',
-  'carregador',
-  'pilha',
-  'protetor'
-]
-
-function modelTier(name: string, tokens: string[]): number {
-  const words = normalizeSearchText(name)
-    .split(/[^a-z0-9]+/)
-    .filter((t) => t.length > 0)
-  if (words.length === 0) return 2
-  const modelTokens = tokens.filter((t) => t.length >= 2 && /\d/.test(t))
-  if (modelTokens.length === 0) return 2
-  const isAccessory = words.some((w) => ACCESSORY_WORDS.includes(w))
-  const tail = words.slice(-3)
-  let tier = 2
-  for (const t of modelTokens) {
-    if (tail.some((w) => /\d/.test(w) && w.includes(t))) {
-      tier = 0
-      break
-    }
-    if (words.some((w) => /\d/.test(w) && w.length > t.length && w.includes(t))) {
-      tier = 0
-      break
-    }
-  }
-  if (tier === 2) {
-    for (const t of modelTokens) {
-      if (words.some((w) => w === t || (/\d/.test(w) && w.includes(t)))) {
-        tier = 1
-        break
+async function getProducts(): Promise<Product[]> {
+  const [base, deltas] = await Promise.all([loadBaseCatalog(), Promise.resolve(loadDeltas())])
+  const deletedSet = new Set(deltas.deletedIds)
+  const composedBase = base
+    .filter((p) => !deletedSet.has(p.id) && !deletedSet.has(p.url))
+    .map((p) => {
+      const extras = deltas.manualHistory[p.url] || deltas.manualHistory[p.id]
+      if (!extras || extras.length === 0) return p
+      const merged = [...p.history, ...extras].sort((a, b) =>
+        a.checkedAt.localeCompare(b.checkedAt)
+      )
+      return {
+        ...p,
+        history: merged,
+        lastCheckedAt: merged[merged.length - 1]?.checkedAt ?? p.lastCheckedAt,
+        lastError: null
       }
-    }
-  }
-  if (isAccessory && tier === 0) tier = 1
-  return tier
-}
-
-function relevanceScore(name: string, tokens: string[]): number {
-  const words = normalizeSearchText(name)
-    .split(/[^a-z0-9]+/)
-    .filter((t) => t.length > 0)
-  if (words.length === 0) return 0
-  const modelTokens = tokens.filter((t) => t.length >= 2 && /\d/.test(t))
-  let score = 0
-  for (const t of tokens) {
-    const hit = words.some((w) => w === t || (/\d/.test(w) && w.includes(t)))
-    if (!hit) continue
-    score += modelTokens.includes(t) ? 10 : 1
-  }
-  const isAccessory = words.some((w) => ACCESSORY_WORDS.includes(w))
-  const wantsAccessory = tokens.some((t) => ACCESSORY_WORDS.includes(t))
-  if (isAccessory && !wantsAccessory && modelTokens.length > 0) {
-    score = Math.min(score, 5)
-  }
-  return score
-}
-
-function sortSearchResults(results: SearchResult[], tokens: string[]): SearchResult[] {
-  return [...results].sort((a, b) => {
-    const sa = relevanceScore(a.name, tokens)
-    const sb = relevanceScore(b.name, tokens)
-    if (sa !== sb) return sb - sa
-    const ta = modelTier(a.name, tokens)
-    const tb = modelTier(b.name, tokens)
-    if (ta !== tb) return ta - tb
-    if (a.price === null && b.price === null) return 0
-    if (a.price === null) return 1
-    if (b.price === null) return -1
-    return a.price - b.price
-  })
-}
-
-function dedupeSearchResults(results: SearchResult[]): SearchResult[] {
-  const seenUrl = new Set<string>()
-  const seenName = new Set<string>()
-  const out: SearchResult[] = []
-  for (const r of results) {
-    const urlKey = normalizeUrlKey(r.url)
-    const nameKey = `${r.store}|${normalizeSearchText(r.name)}`
-    if (urlKey && seenUrl.has(urlKey)) continue
-    if (seenName.has(nameKey)) continue
-    if (urlKey) seenUrl.add(urlKey)
-    seenName.add(nameKey)
-    out.push(r)
-  }
-  return out
+    })
+  return [...deltas.added, ...composedBase]
 }
 
 export async function listProductsLocal(): Promise<Product[]> {
-  return clone(loadStore().products)
+  return clone(await getProducts())
 }
 
-export async function searchProductsLocal(q: string): Promise<{
-  query: string
-  results: SearchResult[]
-  stores: SearchStoreStatus[]
-}> {
+export async function searchProductsLocal(q: string): Promise<SearchResponse> {
   const query = q.trim()
   if (query.length < 2) {
     throw new Error('Digite ao menos 2 letras para buscar.')
   }
-  const tokens = queryTokens(query)
-  const state = loadStore()
-  const matches: SearchResult[] = []
-  for (const p of state.products) {
-    const name = normalizeSearchText(p.name)
-    if (!tokens.every((t) => name.includes(t))) continue
-    const price = p.history.length > 0 ? p.history[p.history.length - 1].price : null
-    matches.push({ name: p.name, store: p.store, price, imageUrl: p.imageUrl ?? null, url: p.url })
-  }
-  const byStore = (storeId: StoreId): SearchResult[] =>
-    sortSearchResults(
-      dedupeSearchResults(matches.filter((r) => r.store === storeId)),
-      tokens
-    ).slice(0, 60)
+  const products = await getProducts()
+  const { results, matchMode } = searchCatalog(products, query)
 
-  const amzAll = byStore('amazon')
-  const ameAll = byStore('americanas')
-  const carAll = byStore('carrefour')
-  const otherAll = byStore('outra')
-
+  const countStore = (storeId: StoreId) => results.filter((r) => r.store === storeId).length
   const stores: SearchStoreStatus[] = [
-    { store: 'amazon', ok: true, count: amzAll.length, error: null },
-    { store: 'americanas', ok: true, count: ameAll.length, error: null },
-    { store: 'carrefour', ok: true, count: carAll.length, error: null }
+    { store: 'amazon', ok: true, count: countStore('amazon'), error: null },
+    { store: 'americanas', ok: true, count: countStore('americanas'), error: null },
+    { store: 'carrefour', ok: true, count: countStore('carrefour'), error: null }
   ]
-  const results = sortSearchResults([...amzAll, ...ameAll, ...carAll, ...otherAll], tokens)
-  return { query, results, stores }
+  return {
+    query,
+    results,
+    stores,
+    matchMode,
+    isLocalCatalog: true,
+    catalogTotal: products.length
+  }
 }
 
 export async function addProductLocal(input: {
@@ -284,75 +255,95 @@ export async function addProductLocal(input: {
     lastError: STATIC_CHECK_NOTE,
     lastCheckedAt: null
   }
-  const state = loadStore()
-  state.products.unshift(product)
-  saveStore(state)
+  const deltas = loadDeltas()
+  deltas.added.unshift(product)
+  saveDeltas(deltas)
   return clone(product)
 }
 
 export async function deleteProductLocal(id: string): Promise<void> {
-  const state = loadStore()
-  const before = state.products.length
-  state.products = state.products.filter((p) => p.id !== id)
-  if (state.products.length === before) {
+  const deltas = loadDeltas()
+  const addedIdx = deltas.added.findIndex((p) => p.id === id)
+  if (addedIdx !== -1) {
+    deltas.added.splice(addedIdx, 1)
+    saveDeltas(deltas)
+    return
+  }
+  const base = await loadBaseCatalog()
+  const match = base.find((p) => p.id === id)
+  if (!match) {
     throw new Error('Produto não encontrado.')
   }
-  saveStore(state)
+  if (!deltas.deletedIds.includes(id)) {
+    deltas.deletedIds.push(id)
+  }
+  saveDeltas(deltas)
 }
 
 export async function checkProductLocal(id: string): Promise<Product> {
-  const state = loadStore()
-  const p = state.products.find((x) => x.id === id)
+  const products = await getProducts()
+  const p = products.find((x) => x.id === id)
   if (!p) {
     throw new Error('Produto não encontrado.')
   }
-  p.lastCheckedAt = new Date().toISOString()
-  p.lastError = STATIC_CHECK_NOTE
-  saveStore(state)
-  return clone(p)
+  const now = new Date().toISOString()
+  const updated: Product = {
+    ...clone(p),
+    lastCheckedAt: now,
+    lastError: STATIC_CHECK_NOTE
+  }
+  const deltas = loadDeltas()
+  const addedIdx = deltas.added.findIndex((x) => x.id === id)
+  if (addedIdx !== -1) {
+    deltas.added[addedIdx] = updated
+    saveDeltas(deltas)
+  }
+  return updated
 }
 
 export async function checkAllLocal(
   limit = 50,
   fresh = false
 ): Promise<{ checked: number; remaining: number; total: number }> {
-  const state = loadStore()
+  const products = await getProducts()
+  const deltas = loadDeltas()
   const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50))
-  if (fresh || state.checkRoundStart === null) {
-    state.checkRoundStart = new Date().toISOString()
+  if (fresh || deltas.checkRoundStart === null) {
+    deltas.checkRoundStart = new Date().toISOString()
   }
-  const roundStart = state.checkRoundStart
-  const pending = state.products
-    .filter((p) => p.lastCheckedAt === null || p.lastCheckedAt < roundStart)
-    .sort((a, b) => (a.lastCheckedAt ?? '').localeCompare(b.lastCheckedAt ?? ''))
-  const batch = pending.slice(0, safeLimit)
-  const now = new Date().toISOString()
-  for (const p of batch) {
-    p.lastCheckedAt = now
-    p.lastError = STATIC_CHECK_NOTE
-  }
-  const remaining = state.products.filter(
-    (p) => p.lastCheckedAt === null || p.lastCheckedAt < roundStart
-  ).length
-  if (remaining === 0) state.checkRoundStart = null
-  saveStore(state)
-  return { checked: batch.length, remaining, total: state.products.length }
+  saveDeltas(deltas)
+  const batchCount = Math.min(safeLimit, products.length)
+  return { checked: batchCount, remaining: 0, total: products.length }
 }
 
 export async function addManualPriceLocal(id: string, price: number): Promise<Product> {
-  const state = loadStore()
-  const p = state.products.find((x) => x.id === id)
-  if (!p) {
-    throw new Error('Produto não encontrado.')
-  }
   const numeric = Number(price)
   if (!Number.isFinite(numeric) || numeric <= 0) {
     throw new Error('Informe um preço válido maior que zero.')
   }
   const now = new Date().toISOString()
-  p.history.push({ price: numeric, checkedAt: now, source: 'manual' })
-  p.lastCheckedAt = now
-  p.lastError = null
-  saveStore(state)
-  return clone(p)
+  const point: PricePoint = { price: numeric, checkedAt: now, source: 'manual' }
+  const deltas = loadDeltas()
+  const addedIdx = deltas.added.findIndex((x) => x.id === id)
+  if (addedIdx !== -1) {
+    deltas.added[addedIdx].history.push(point)
+    deltas.added[addedIdx].lastCheckedAt = now
+    deltas.added[addedIdx].lastError = null
+    saveDeltas(deltas)
+    return clone(deltas.added[addedIdx])
+  }
+  const base = await loadBaseCatalog()
+  const target = base.find((p) => p.id === id)
+  if (!target) {
+    throw new Error('Produto não encontrado.')
+  }
+  const key = target.url || target.id
+  if (!deltas.manualHistory[key]) {
+    deltas.manualHistory[key] = []
+  }
+  deltas.manualHistory[key].push(point)
+  saveDeltas(deltas)
+  const refreshed = await getProducts()
+  const updated = refreshed.find((p) => p.id === id)!
+  return clone(updated)
 }

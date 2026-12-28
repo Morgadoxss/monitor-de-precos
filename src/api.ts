@@ -1,4 +1,4 @@
-import { Product, SearchResult, SearchStoreStatus } from '../shared/types'
+import { Product, SearchResponse } from '../shared/types'
 import {
   addManualPriceLocal,
   addProductLocal,
@@ -9,8 +9,17 @@ import {
   searchProductsLocal
 } from './localApi'
 
+const viteEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+const API_BASE = (viteEnv?.VITE_API_BASE || '').replace(/\/+$/, '')
+
 let forceLocal =
-  typeof window !== 'undefined' && window.location.hostname.endsWith('.github.io')
+  !API_BASE &&
+  typeof window !== 'undefined' &&
+  window.location.hostname.endsWith('.github.io')
+
+function resolveUrl(url: string): string {
+  return API_BASE ? `${API_BASE}${url}` : url
+}
 
 function isApiUnreachable(res: Response): boolean {
   const ct = res.headers.get('content-type') || ''
@@ -29,7 +38,7 @@ async function req<T>(url: string, init?: RequestInit, fallback?: () => Promise<
   }
   let res: Response
   try {
-    res = await fetch(url, {
+    res = await fetch(resolveUrl(url), {
       ...init,
       headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) }
     })
@@ -58,12 +67,8 @@ export async function listProducts(): Promise<Product[]> {
   return data.products
 }
 
-export async function searchProducts(q: string): Promise<{
-  query: string
-  results: SearchResult[]
-  stores: SearchStoreStatus[]
-}> {
-  return req<{ query: string; results: SearchResult[]; stores: SearchStoreStatus[] }>(
+export async function searchProducts(q: string): Promise<SearchResponse> {
+  return req<SearchResponse>(
     `/api/search?q=${encodeURIComponent(q)}`,
     undefined,
     () => searchProductsLocal(q)
