@@ -1,6 +1,8 @@
 # Tá Barato?
 
-> Projeto desenvolvido por **Guilherme Broggio Sousa** ([@Morgadoxss](https://github.com/Morgadoxss)) · Site no ar: https://monitor-de-precos-k6j7.onrender.com
+> **No ar, testável agora (GitHub Pages):** https://morgadoxss.github.io/monitor-de-precos/ · **Portfólio:** https://morgadoxss.github.io/portfolio/ · **Autor:** Guilherme Broggio Sousa ([@Morgadoxss](https://github.com/Morgadoxss))
+
+![Tela real do Tá Barato?](docs/preview.jpg)
 
 Eu criei o Tá Barato? para acompanhar preço de eletrônico sem ficar abrindo loja por loja: busco o produto uma vez, comparo as lojas e deixo o site vigiando até cair no preço que eu quero pagar.
 
@@ -9,6 +11,12 @@ produto. **Busque qualquer produto** e veja o preço nas lojas ao mesmo tempo, c
 menor preço em destaque — e toque em **Monitorar** para acompanhar o preço dele de
 tempos em tempos. O site mostra o histórico em gráfico e um alerta de **OFERTA!**
 quando o preço chega no valor-alvo.
+
+## Estudo de caso
+
+- **Problema:** o mesmo eletrônico muda de preço entre lojas e promoções boas somem rápido; conferir Amazon, Americanas e Carrefour manualmente todo dia não funciona.
+- **O que eu fiz:** criei um comparador e monitor de preços (React, TypeScript e Node) que consulta múltiplas lojas, destaca o menor preço, registra o histórico em gráfico e dispara alerta no site ao atingir o preço-alvo.
+- **Resultado:** comparador no ar no GitHub Pages, testável agora para pesquisar produtos, acompanhar histórico de variação e configurar alertas de oferta em uma única tela.
 
 ## Busca (estilo Buscapé)
 
@@ -143,11 +151,11 @@ npm start
 O site fica em `http://localhost:3000`. Para desenvolvimento do frontend, `npm run dev`
 sobe o Vite na porta 5173 com proxy para a API.
 
-## Deploy (Render)
+## Deploy
 
-O repositório tem um `render.yaml` (plano free): o Render faz o build e sobe o
-servidor, que serve a API e o frontend juntos. Cada push na branch `main` faz o
-Render atualizar o site sozinho.
+O site ativo está publicado no **GitHub Pages** em https://morgadoxss.github.io/monitor-de-precos/.
+
+Para rodar a API de busca/monitoramento com servidor próprio, o repositório mantém um `render.yaml` opcional (plano free): o Render faz o build e sobe o servidor, que serve a API e o frontend juntos.
 
 > Atenção: no plano free do Render o disco é efêmero — os produtos e o histórico
 > ficam salvos em `data/store.json` no servidor e podem ser perdidos quando a
